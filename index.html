@@ -1108,6 +1108,29 @@ if(h&&!L.fly)E.forEach(d=>{if(L.end||d.fl>0||d.tcd>0||d.bl)return;
 if(H(d.p.x-h.p.x,d.p.z-h.p.z)<(d.dv>0?1.9:1.2)){d.tcd=.3;const p=.6*d.tkl-(h.jk>0?.5:0)-(h.tr>0?.35:0)+(d.dv>0?.25:0)-(h.str-.9)*.2+(h===Q&&!L.sc?.25:0);
 if(R()<p)tackle(d,h,ydOf(h));else whiff(d,h)}})}
 
+/* ===== pre-snap stances =====
+ P = forward body pitch (rad), h = hip height, a0/a1 = thigh angles in world space (negative = forward),
+ ar = [lArmX,lArmZ,lElbX,rArmX,rArmZ,rElbX] with arm X in world space (0 = hanging straight down), hd = head pitch.
+ Leg joints are solved so the feet reach the ground: thigh .42 long, shin+foot .52 long. */
+const STN=(P,h,a0,a1,ar,hd)=>{const leg=a=>{const b=Math.acos(cl((h-.42*Math.cos(a))/.52,-1,1));return[a-P,b-a,-b]},l0=leg(a0),l1=leg(a1);
+ return{P,h,L:[l0[0],l1[0]],K:[l0[1],l1[1]],F:[l0[2],l1[2]],ar:[ar[0]-P,ar[1],ar[2],ar[3]-P,ar[4],ar[5]],hd}};
+const ST={
+ three:STN(1.15,.62,-.75,-.5,[-.55,-.12,-.9,-.18,.06,0],-.95),
+ qb:STN(.22,.9,-.25,-.1,[-.9,-.25,-.9,-.9,.25,-.9],-.15),
+ rb:STN(.6,.82,-.45,-.3,[-.35,-.15,-.35,-.35,.15,-.35],-.5),
+ wr:STN(.45,.86,-.6,.05,[-.5,-.1,-1.1,.15,.1,-1],-.38),
+ lb:STN(.55,.8,-.45,-.45,[-.35,-.15,-.35,-.35,.15,-.35],-.48),
+ db:STN(.4,.85,-.35,-.1,[-.3,-.2,-.9,-.3,.2,-.9],-.32)};
+function stanceOf(p){
+ if(!L||!S||!L.O)return null;
+ const kick=S.ph==='kick'&&L.k!=='ko'&&!L.fly&&!L.kickSequence;
+ if(!(S.ph==='pc'||(S.ph==='live'&&L.ps)||kick))return null;
+ if(H(p.v.x,p.v.z)>.4)return null;
+ const off=L.O.includes(p),i=p.i;
+ if(kick)return (off?i>=4:i<=3)?ST.three:null;
+ if(off)return i>=5?ST.three:i===0?ST.qb:i===1?ST.rb:ST.wr;
+ return i<=3?ST.three:i<=6?ST.lb:ST.db}
+
 /* ==================== MADDEN-STYLE PROCEDURAL KINEMATICS ==================== */
 function anim(dt){
  const livePlay=!!(L&&S&&S.ph==='live');
@@ -1135,6 +1158,7 @@ function anim(dt){
   const diving=p.dv>0;
   const blocking=p.bl>0;
   const jumping=p.jp>0,stumble=p.fl>0;
+  const stK=!p.tk&&!stumble&&!kicking&&!jumping&&!p.glbModel?stanceOf(p):null;
 
   let nearDef=99;
   if(carrying&&L.E){
@@ -1159,7 +1183,8 @@ function anim(dt){
     fgP=(tk.p0+(tk.pit-tk.p0)*e)*g;fgR=(tk.r0+(tk.rol-tk.r0)*e)*g;fgT=tk.tw*e*g;fgY=1+(y-1)*g;
     if(!tk.landed&&bt>=0){tk.landed=1;if(tk.role==='c'){snd('t');SHK=Math.max(SHK,.35);divot(p.p.x,p.p.z,p.v.x*.4,p.v.z*.4,4)}}
    }
-  }else if(diving){fgP=1.3;fgY=.85}
+  }else if(stK){fgP=stK.P;fgY=stK.h}
+  else if(diving){fgP=1.3;fgY=.85}
   else if(p.lunge>0){fgP=.6;fgY=.92;p.lunge-=dt}
   {const fe=1-Math.exp(-dt*(p.tk?70:14));p.fg.rotation.x+=(fgP-p.fg.rotation.x)*fe;p.fg.rotation.z+=(fgR-p.fg.rotation.z)*fe;p.fg.rotation.y+=(fgT-p.fg.rotation.y)*fe;p.fg.position.y+=(fgY-p.fg.position.y)*fe}
   const tkw=p.tk?wb.k*(1-p.tk.up):0;
@@ -1182,6 +1207,7 @@ function anim(dt){
   }
   if(p.tk&&tkw>.001){const u=p.tk.pr||0,fl=Math.sin(Math.PI*Math.min(1,u*1.15)),c=p.tk.role==='c'?1:.55;
    leg0+=(-.25-.9*fl*c-leg0)*tkw;leg1+=(.5+.55*fl*c-leg1)*tkw;kA=.5+.6*fl;kB=.95+.3*fl}
+  if(stK){leg0=stK.L[0];leg1=stK.L[1]}
   p.lg[0].rotation.x+=(leg0-p.lg[0].rotation.x)*jointEase;
   p.lg[1].rotation.x+=(leg1-p.lg[1].rotation.x)*jointEase;
   if(p.knees){
@@ -1193,11 +1219,12 @@ function anim(dt){
     else if(u<.72){const f=(u-.30)/.42,e=f*f*(3-2*f);k1=1.02-.91*e}
     else{const f=(u-.72)/.28,e=f*f*(3-2*f);k1=.11+.26*e}
    }
+   if(stK){k0=stK.K[0];k1=stK.K[1]}
    p.knees[0].rotation.x+=(k0-p.knees[0].rotation.x)*jointEase;
    p.knees[1].rotation.x+=(k1-p.knees[1].rotation.x)*jointEase;
   }
   if(p.feet){
-   const f0=mixp(-Math.max(0,stride)*.42*run,null,0,-.22,null),f1=kicking?-.55:mixp(-Math.max(0,counter)*.42*run,null,0,-.22,null);
+   const f0=stK?stK.F[0]:mixp(-Math.max(0,stride)*.42*run,null,0,-.22,null),f1=stK?stK.F[1]:kicking?-.55:mixp(-Math.max(0,counter)*.42*run,null,0,-.22,null);
    p.feet[0].rotation.x+=(f0-p.feet[0].rotation.x)*jointEase;
    p.feet[1].rotation.x+=(f1-p.feet[1].rotation.x)*jointEase;
   }
@@ -1218,6 +1245,8 @@ function anim(dt){
    }else{
     const wr=1-u;lArmX=-1.5*wr-.6*u;lArmZ=-.3-.5*u;lElbX=-.7*wr-.3;rArmX=-1.5*wr-.6*u;rArmZ=.3+.5*u;rElbX=-.7*wr-.3;
    }
+  }else if(stK){spc=1;
+   [lArmX,lArmZ,lElbX,rArmX,rArmZ,rElbX]=stK.ar;torsoTwist=0;
   }else if(kicking){spc=1;
    const u=cl(ka.t/ka.dur,0,1);
    lArmX=-1.08-.12*u;lArmZ=-.48;lElbX=-.28;
@@ -1292,7 +1321,7 @@ function anim(dt){
   }
   if(p.torso){
    p.torso.rotation.y+=(torsoTwist-p.torso.rotation.y)*(1-Math.exp(-dt*13));
-   const forwardBend=trucking?.30:coverBall?.22:blocking?.22:kicking?.22:isQBInPocket?.08:0;
+   const forwardBend=stK?0:trucking?.30:coverBall?.22:blocking?.22:kicking?.22:isQBInPocket?.08:0;
    p.torso.rotation.x+=(forwardBend-p.torso.rotation.x)*(1-Math.exp(-dt*10));
   }
   if(p.towel){
@@ -1310,7 +1339,7 @@ function anim(dt){
   const bankRoll=cl(-turnDelta*.45,-.32,.32)+Math.sin(phase)*.075*run;
   p.o.rotation.z+=(bankRoll-p.o.rotation.z)*(1-Math.exp(-dt*11));
 
-  const lean=diving?0:trucking?.34:coverBall?.24:blocking?.24:run*.135+(carrying?.04:0);
+  const lean=stK?0:diving?0:trucking?.34:coverBall?.24:blocking?.24:run*.135+(carrying?.04:0);
   p.o.rotation.x+=((stumble?0:lean)-p.o.rotation.x)*(1-Math.exp(-dt*10));
 
   if(p.head){
@@ -1323,6 +1352,7 @@ function anim(dt){
      if(fy&&ball.position.y>2.2)headPitch=-cl((ball.position.y-2.0)*.14,0,.45);
     }
    }
+   if(stK){headYaw=0;headPitch=stK.hd}
    p.head.rotation.y+=(headYaw-p.head.rotation.y)*(1-Math.exp(-dt*9));
    p.head.rotation.x+=(headPitch-p.head.rotation.x)*(1-Math.exp(-dt*9));
   }
