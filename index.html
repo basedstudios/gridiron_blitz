@@ -2326,6 +2326,16 @@ function tossAim(point){
 const _fp=V(0,0,0);
 function flyPt(f,u,o=_fp){const k=f.dr||0,h=k>1e-3?(1-Math.exp(-k*3*u))/(1-Math.exp(-k*3)):u;
  return o.set(f.a.x+(f.b.x-f.a.x)*h,f.a.y+(f.b.y-f.a.y)*u+4*f.H*u*(1-u),f.a.z+(f.b.z-f.a.z)*h)}
+/* Tipped-pass interception: the ball flutters up off the defender's hands and drops back to him; he settles under it,
+ secures it and the play ends there as an interception. Everyone else pulls up. */
+function tipUpd(dt){const tp=L.tip,d=tp.d;tp.t+=dt;
+ S.A.forEach(p=>{if(p!==d)p.v.multiplyScalar(Math.exp(-dt*3))});
+ d.v.multiplyScalar(Math.exp(-dt*6));d.o.rotation.y=Math.atan2(tp.a.x-d.p.x,tp.a.z-d.p.z);
+ if(tp.t<tp.dur*.55)d.swat=0;else d.jp=Math.max(d.jp,.3);   // reach up for it as it comes down
+ if(tp.t>=tp.dur){L.tip=null;L.h=d;L.tag='TIPPED';celStart(d,'leap');fin('int',ydOf(d))}}
+function tipBall(){const tp=L.tip,d=tp.d,u=cl(tp.t/tp.dur,0,1),ex=d.p.x+Math.sin(d.o.rotation.y)*.4,ez=d.p.z+Math.cos(d.o.rotation.y)*.4;
+ ball.position.set(tp.a.x+(ex-tp.a.x)*u,tp.a.y+(1.75-tp.a.y)*u+Math.sin(u*Math.PI)*2.2,tp.a.z+(ez-tp.a.z)*u);
+ ball.rotation.set(u*14,u*3,u*7)}   // end over end, not a spiral
 function passSwat(){
  const f=L.fly;if(!f)return false;
  const u=cl(f.t/f.T,0,1),fp=flyPt(f,u),x=fp.x,z=fp.z,y=fp.y;
@@ -2334,8 +2344,11 @@ function passSwat(){
   const near=H(d.p.x-x,d.p.z-z);
   if(d!==L.ctl&&u>.34&&u<.99&&near<AIfor(S.pos==0).swat&&y>1.25&&y<3.75){d.swat=Math.max(d.swat,.24);d.jp=Math.max(d.jp,.48)}
   if(d.swat>0&&near<1.72&&y>1.15&&y<3.95){
+   snd('h');
+   // 1 in 4 tipped passes pops straight up and the defender who tipped it hauls it in
+   if(R()<.25){L.fly=null;L.h=null;L.tip={d,t:0,dur:.6,a:V(x,y,z)};d.swat=0;return true}
    ball.position.set(x,.34,z);ball.rotation.y=Math.atan2(f.b.x-f.a.x,f.b.z-f.a.z);
-   snd('h');fin('deflect',S.yd);return true;
+   fin('deflect',S.yd);return true;
   }
  }
  return false;
@@ -2722,6 +2735,7 @@ if(L.sn>0)L.sn-=dt;
 if(L.end)return;
 L.t+=dt;S.cl=Math.max(0,S.cl-dt*2);
 if(L.fum&&L.loose)return fumUpd(dt,ix,iz,spr,u);
+if(L.tip)return tipUpd(dt);
 
 if(L.k=='r'&&L.h===Q&&L.t>=off.hd){
  L.h=RB;
@@ -3211,7 +3225,8 @@ function armIK(p,side,tx,ty,tz){const sx=(side?1:-1)*(p.shX||.57);let x=tx-sx,y=
  return[Math.atan2(Math.sin(ax),Math.cos(ax)),az,e]}
 function ballUpd(dt){
  const f=L.fly;
- if(L.loose){loosePhys(dt);
+ if(L.tip){tipBall();
+ }else if(L.loose){loosePhys(dt);
  }else if(L.tail){const t=L.tail;t.t=Math.min(t.T,t.t+dt);kickBallUpd(t);
  }else if(f&&f.path){kickBallUpd(f);
  }else if(f){
