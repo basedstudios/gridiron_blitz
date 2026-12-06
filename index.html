@@ -1015,10 +1015,12 @@ if(st==='f'||st==='xp'){
  [[6,-4.8],[7,-2.4],[8,0],[9,2.4],[10,4.8]].forEach(([i,x])=>setST(i,x,-.55));
  setST(4,-6.9,-.55);setST(5,6.9,-.55);
  setST(2,-14.2,-.35);setST(3,14.2,-.35);
- // Holder is directly behind the long snapper; kicker is set back and offset.
- setST(0,0,-7.35);setST(1,1.05,-9.25);
+ // The spot is 7 yards behind the long snapper. The QB is the holder, kneeling just beside the spot (on his left),
+ // facing the snapper; the kicker is set back and offset to the other side, so his approach is clear.
+ setST(0,-.78*D,-7.35);setST(1,1.05*D,-9.25);
  L.h=L.holder=O[0];L.snapper=O[8];L.kicker=O[1];
  L.kickSpot=V(0,.28,lz+D*-7.35);L.kickHoldPos=null;
+ L.fg={ph:0,t:0};   // 0 = ball with the snapper, 1 = snapped / caught / being placed, 2 = down on the spot
 }else if(st==='u'){
  // Punt: seven protectors across the line, wide gunners, an upback and deep punter.
  [[6,-6],[7,-4],[8,-2],[9,0],[10,2],[5,4],[4,6]].forEach(([i,x])=>setST(i,x,-.55));
@@ -1180,6 +1182,9 @@ $('edp').innerHTML=`<h2>FINAL · ${S.sc[0]>S.sc[1]?tm[0].n+' win':S.sc[0]<S.sc[1
 /* kicking */
 function kickT(dt){
  L.t+=dt;
+ // field goal / PAT: snap (.4s) -> holder catches and spots it (by .64s); the kicker starts his approach at .36s,
+ // so his foot arrives just after the ball is down
+ const g=L.fg;if(g&&g.ph===1){g.t+=dt;if(g.t>=.4&&!g.caught){g.caught=1;snd('h')}if(g.t>=.64)g.ph=2;if(g.t>=.36&&!g.go){g.go=1;kickStart(g.q)}}
  if(L.kickSequence){
   const seq=L.kickSequence;seq.t+=dt;
   if(seq.kicker&&seq.kicker.kickAnim)seq.kicker.kickAnim.t=seq.t;
@@ -1193,6 +1198,10 @@ function kickT(dt){
 }
 function kickGo(q){
  BF.Space=0;$('mt').style.display='none';
+ if(L.kickSequence||L.fly)return;
+ if(L.fg){if(L.fg.ph===0){L.fg.ph=1;L.fg.t=0;L.fg.q=q;L.fg.a=ball.position.clone();snd('h')}return}   // the meter press calls for the snap
+ kickStart(q)}
+function kickStart(q){
  if(L.kickSequence||L.fly)return;
  const kicker=L.kicker||L.O[0],spot=L.kickSpot||V(kicker.p.x,.28,kicker.p.z),yaw=Math.atan2(spot.x-kicker.p.x,spot.z-kicker.p.z);
  const end=V(spot.x-Math.sin(yaw)*.65,0,spot.z-Math.cos(yaw)*.65);
@@ -1805,9 +1814,14 @@ const ST={
  rb:STN(.6,.82,-.45,-.3,[-.35,-.15,-.35,-.35,.15,-.35],-.5),
  wr:STN(.45,.86,-.6,.05,[-.5,-.1,-1.1,.15,.1,-1],-.38),
  lb:STN(.55,.8,-.45,-.45,[-.35,-.15,-.35,-.35,.15,-.35],-.48),
- db:STN(.4,.85,-.35,-.1,[-.3,-.2,-.9,-.3,.2,-.9],-.32)};
+ db:STN(.4,.85,-.35,-.1,[-.3,-.2,-.9,-.3,.2,-.9],-.32),
+ // field-goal holder on his right knee, left knee up: hands out low as a target for the snap...
+ hold:STN(.3,.55,.15,-1.45,[-1.05,.12,-.55,-1.05,-.12,-.55],-.2),
+ // ...then the ball down on the spot at his left side, held upright by one finger on top
+ holdP:STN(.45,.55,.15,-1.45,[-.35,-.15,-.8,-.45,.6,-.15],-.45)};
 function stanceOf(p){
  if(!L||!S||!L.O)return null;
+ if(S.ph==='kick'&&L.fg&&p===L.holder)return L.fg.ph===2||(L.fg.ph===1&&L.fg.t>.42)?ST.holdP:ST.hold;
  const kick=S.ph==='kick'&&L.k!=='ko'&&!L.fly&&!L.kickSequence;
  if(!(S.ph==='pc'||(S.ph==='live'&&L.ps)||kick))return null;
  if(H(p.v.x,p.v.z)>.4)return null;
@@ -2220,6 +2234,20 @@ function ballUpd(dt){
   f.sp+=dt*(f.bl?34:27)*(1-f.wob*.5);f.ph+=dt*(5+f.wob*4);
   const w=f.wob*(f.wob>.4?1.1:.5);
   ball.rotation.set(pitch+Math.sin(f.ph)*w,yaw+Math.cos(f.ph)*w,f.sp);
+ }else if(S.ph==='kick'&&L.fg&&L.fg.ph<2&&L.holder){
+  // Field goal / PAT: long snap back to the kneeling holder, who catches it and sets it down on the spot.
+  const g=L.fg,Hd=L.holder,C=L.snapper||L.O[8],ry=Hd.o.rotation.y,sp=L.kickSpot;
+  const cx=Hd.p.x+Math.sin(ry)*.5,cz=Hd.p.z+Math.cos(ry)*.5,cy=.95;   // the holder's hands
+  if(g.ph===0){
+   if(C&&C.hands&&!C.glbModel){C.hands[1].getWorldPosition(ball.position);ball.position.y=Math.max(.24,ball.position.y-.12)}else ball.position.set(sp.x,.3,C?C.p.z:L.lz);
+   ball.rotation.set(0,L.D>0?0:Math.PI,0);
+  }else if(g.t<.4){const u=g.t/.4,a=g.a;   // tight spiral between the snapper's legs, nose toward the holder
+   ball.position.set(a.x+(cx-a.x)*u,a.y+(cy-a.y)*u+Math.sin(u*Math.PI)*.35,a.z+(cz-a.z)*u);
+   ball.rotation.set(-.05,Math.atan2(cx-a.x,cz-a.z),g.t*30);
+  }else{const u=cl((g.t-.4)/.24,0,1),e=u*u*(3-2*u);   // caught, then brought down and stood up on its tip
+   ball.position.set(cx+(sp.x-cx)*e,cy+(.27-cy)*e+Math.sin(e*Math.PI)*.08,cz+(sp.z-cz)*e);
+   ball.rotation.set(-1.4*e,L.D>0?Math.PI*e:0,0);
+  }
  }else if(S.ph==='kick'&&L.k==='u'&&L.kickSequence){
   const seq=L.kickSequence,u=cl(seq.t/seq.impact,0,1),e=u*u*(3-2*u);
   ball.position.lerpVectors(seq.ballStart,seq.ballEnd,e);ball.rotation.set(-.35+e*.5,0,.12);
@@ -2448,9 +2476,9 @@ if(/dev=ball/.test(location.hash)){window.BD=1;$('mn').classList.remove('on');co
  if(fast){BLOOM=0;sc.visible=false;S.paused=1;const iv=setInterval(()=>{for(let i=0;i<300&&S.ph!='over'&&!window.FRZ;i++){update(1/30);if(window.POSEC)POSEC();if(!window.NANR&&i%10==0){S.A.forEach((p,k)=>{if(window.NANR)return;let bad=isNaN(p.p.x+p.p.z+p.v.x+p.v.z)?'pos':'';if(!bad){p.o.updateMatrixWorld(true);p.o.traverse(o=>{if(!bad&&o.matrixWorld.elements.some(isNaN))bad='mat:'+(o.name||o.type)})}if(bad){window.NANR=1;console.log('NANBUG '+bad+' team'+(k<11?0:1)+' idx'+p.i+' ph='+S.ph+' k='+(L&&L.k)+' ret='+(L&&L.ret)+' isH='+(L.h===p)+' fum='+!!L.fum+' off='+(L.off&&L.off.n)+' tk='+!!p.tk+' juke='+!!p.juke+' spin='+!!p.spin+' fl='+p.fl+' hd='+p.hd+' p='+[p.p.x,p.p.z,p.v.x,p.v.z].join(','))}})}if(S.ph=='pc')pick(S.pos?aiDef(.75):aiOff(.75))}if(S.ph=='over'){clearInterval(iv);console.log('FINAL '+S.sc.join('-')+' '+JSON.stringify(S.st))}},0)}
  else setInterval(()=>{if(S.ph=='pc')pick(S.pos?aiDef():aiOff())},200)},600)}}
 // dev: #dev=sim2&pose=qb|run|throw|tk freezes the auto-sim at that moment with a close-up camera on the ball carrier
-{const m=location.hash.match(/pose=(qb|run|throw|tk)/);if(m){const w=m[1],sd=+((location.hash.match(/side=(-?\d)/)||[])[1]||1);let hit=0;
- window.POSEC=()=>{if(hit||!S||!L||(w!=='tk'&&(S.ph!=='live'||L.end)))return;const h=L.h,Q=L.O&&L.O[0];if(!h)return;
-  const ok=w==='qb'?(h===Q&&L.k==='p'&&L.t>.7&&!L.sc&&!Q.throwAnim):w==='throw'?(Q.throwAnim>.25&&L.h===Q):w==='run'?(h!==Q&&H(h.v.x,h.v.z)>4&&L.t>1):(h.tk&&h.tk.pr>.55);
+{const m=location.hash.match(/pose=(qb|run|throw|tk|fg\d)/);if(m){const w=m[1],sd=+((location.hash.match(/side=(-?\d)/)||[])[1]||1);let hit=0;
+ window.POSEC=()=>{if(hit||!S||!L)return;const fgw=w[0]==='f';if(!fgw&&w!=='tk'&&(S.ph!=='live'||L.end))return;const h=fgw?L.holder:L.h,Q=L.O&&L.O[0];if(!h)return;
+  const fs=+w.slice(2),g=L.fg,ok=fgw?(S.ph==='kick'&&g&&(fs===0?L.t>.5&&g.ph===0:fs===1?g.ph===1&&g.t>.22:fs===2?g.ph===1&&g.t>.52:!!(L.kickSequence&&L.kickSequence.t>.62))):w==='qb'?(h===Q&&L.k==='p'&&L.t>.7&&!L.sc&&!Q.throwAnim):w==='throw'?(Q.throwAnim>.25&&L.h===Q):w==='run'?(h!==Q&&H(h.v.x,h.v.z)>4&&L.t>1):(h.tk&&h.tk.pr>.55);
   if(!ok)return;hit=h;S.A.forEach(q=>{if(q!==h&&!/all/.test(location.hash)){q.o.visible=false;q.shadow.visible=false}});window.FRZ=1;S.paused=1;sc.visible=true;$('bn').style.display='none'};
  setInterval(()=>{if(!hit)return;const p=hit,ry=p.o.rotation.y;cam.position.set(p.p.x+Math.cos(ry)*3.2*sd+Math.sin(ry)*3,2.1,p.p.z-Math.sin(ry)*3.2*sd+Math.cos(ry)*3);cam.lookAt(p.p.x,1.15,p.p.z);cam.fov=40;cam.updateProjectionMatrix()},5)}}
 {const m=location.hash.match(/dev=(pcd?)\b/);if(m)setTimeout(()=>{$('go').click();setTimeout(()=>{S.stNext=null;L.fly=null;L.kickSequence=null;S.pos=m[1]=='pcd'?1:0;pcShow()},400)},600)}
