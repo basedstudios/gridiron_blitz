@@ -357,7 +357,7 @@ const shc=document.createElement('canvas');shc.width=shc.height=128;const shx=sh
 
 /* ===== Realistic players ===== */
 const PM=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.02}),
- HM=new T.MeshStandardMaterial({vertexColors:true,roughness:.2,metalness:.14});
+ HM=new T.MeshPhysicalMaterial({vertexColors:true,roughness:.22,metalness:.1,clearcoat:1,clearcoatRoughness:.07});  // glossy helmet shell
 const sphG=new T.SphereGeometry(1,14,10),sphL=new T.SphereGeometry(1,8,6),boxG=new T.BoxGeometry(1,1,1),studG=new T.ConeGeometry(.018,.045,5),
  cylG=(a,b,h,s=10)=>new T.CylinderGeometry(a,b,h,s,1),torG=(r,t,arc=Math.PI*2)=>new T.TorusGeometry(r,t,5,18,arc);
 const SHG=new T.PlaneGeometry(2.35,1.55),NTX={},_c=new T.Color(),_m4=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v1=new T.Vector3(),_v2=new T.Vector3(),_v3=new T.Vector3(),UP=new T.Vector3(0,1,0);
@@ -390,7 +390,27 @@ function makeNumberTexture(numStr,mainHex,trimHex){
  x.lineWidth=8;x.strokeStyle=mainHex;x.strokeText(numStr,64,66);
  x.fillStyle=trimHex;x.fillText(numStr,64,66);
  const nt=new T.CanvasTexture(c);nt.colorSpace=T.SRGBColorSpace;nt.anisotropy=2;return nt}
-function numMat(tm,n){const k=tm.a+n;return NTX[k]||(NTX[k]=new T.MeshStandardMaterial({map:makeNumberTexture(String(n),hx(tm.c),hx(tm.s)),alphaTest:.4,roughness:.85}))}
+function numMat(tm,n){const k=tm.a+n;return NTX[k]||(NTX[k]=new T.MeshStandardMaterial({map:makeNumberTexture(String(n),hx(tm.c),hx(tm.s)),alphaTest:.4,roughness:.85,side:T.DoubleSide}))}
+/* helmet logo: the nickname's initial in italic block lettering, one material per team */
+const LTX={};
+function logoMat(tm){if(LTX[tm.a])return LTX[tm.a];const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),ch=tm.n.split(' ').pop()[0];
+ x.font='italic 900 96px "Arial Black",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+ x.lineWidth=18;x.strokeStyle='rgba(8,12,20,.95)';x.strokeText(ch,62,68);x.lineWidth=8;x.strokeStyle=lum(tm.s)>.6?hx(tm.c):'#ffffff';x.strokeText(ch,62,68);x.fillStyle=hx(tm.s);x.fillText(ch,62,68);
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=2;
+ return LTX[tm.a]=new T.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.3,side:T.DoubleSide})}
+/* curved decal patches that hug an ellipsoid: (n+1)x(n+1) grid of points with UVs */
+function gridGeo(pos,uv,n){const idx=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++){const a=r*(n+1)+c,b=a+1,d=a+n+1,e=d+1;idx.push(a,b,e,a,e,d)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
+// Side of the helmet shell (shell centre 0,.26,-.03, radii .30,.31,.33).
+function helmetPatch(sd){const n=6,pos=[],uv=[],k=1.02;
+ for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const az=-.1+(c/n-.5)*.72,el=.2+(r/n-.5)*.6;
+  pos.push(sd*.30*k*Math.cos(el)*Math.cos(az),.26+.31*k*Math.sin(el),-.03+.33*k*Math.cos(el)*Math.sin(az));uv.push(sd>0?1-c/n:c/n,r/n)}
+ return gridGeo(pos,uv,n)}
+// Top/outer face of a shoulder pad (an ellipsoid tilted about z by -sd*.22), number reading with its top toward the neck.
+function shoulderPatch(sd,cx,cy,rx,ry,rz){const n=5,pos=[],uv=[],k=1.05,cs=Math.cos(-sd*.22),sn=Math.sin(-sd*.22);
+ for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const a=.18+.62*(1-r/n),b=(c/n-.5)*.8,lx=sd*a*rx*k,ly=Math.sqrt(Math.max(0,1-a*a-b*b))*ry*k,lz=b*rz*k;
+  pos.push(cx+lx*cs-ly*sn,cy+lx*sn+ly*cs,lz);uv.push(sd>0?1-c/n:c/n,r/n)}
+ return gridGeo(pos,uv,n)}
 function numPatch(w,h,rx,rz,zo,y,front){const seg=6,pos=[],uv=[],idx=[],sg=front?1:-1;
  for(let r=0;r<2;r++)for(let i=0;i<=seg;i++){const x=-w/2+w*i/seg,zz=zo+sg*(rz*Math.sqrt(Math.max(0,1-x*x/(rx*rx)))+.014);pos.push(x,y-h/2+r*h,zz);uv.push(front?i/seg:1-i/seg,r)}
  for(let i=0;i<seg;i++){const a=i,b=i+1,c=seg+2+i,d=seg+1+i;if(front)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c)}
@@ -402,11 +422,11 @@ function mkP(tm,i){
  g.add(fg);fg.position.set(0,1,0);fg.rotation.order='YXZ';fg.add(pose);pose.position.set(0,-1,0);pose.add(fallback,glbSlot);
  const arch=i===0?'qb':i===1?'rb':(i===2||i===3||i===4)?'wr':i===5?'te':'line';
  const B={
-  qb:  {sx:.98, sy:1.02,sz:.98, shW:.62,chW:.45,waist:.34,hipW:.37,thigh:.172,calf:.124,armW:.138,visor:i%2===0,towel:true, sleeve:'quarter'},
-  rb:  {sx:1.03,sy:.96, sz:1.05,shW:.67,chW:.50,waist:.37,hipW:.41,thigh:.206,calf:.142,armW:.162,visor:true,   towel:true, sleeve:'band'},
-  wr:  {sx:.92, sy:1.06,sz:.93, shW:.57,chW:.41,waist:.29,hipW:.33,thigh:.156,calf:.114,armW:.126,visor:i===2,  towel:i===3,sleeve:'sleeve'},
-  te:  {sx:1.06,sy:1.05,sz:1.05,shW:.69,chW:.51,waist:.38,hipW:.41,thigh:.194,calf:.134,armW:.160,visor:false,  towel:false,sleeve:'band'},
-  line:{sx:1.18,sy:1.00,sz:1.18,shW:.82,chW:.62,waist:.50,hipW:.49,thigh:.232,calf:.156,armW:.188,visor:i===7,  towel:i===6,sleeve:'tape'}
+  qb:  {sx:.98, sy:1.02,sz:.98, shW:.65,chW:.46,waist:.32,hipW:.37,thigh:.174,calf:.124,armW:.140,visor:i%2===0,towel:true, sleeve:'quarter'},
+  rb:  {sx:1.03,sy:.96, sz:1.05,shW:.71,chW:.51,waist:.35,hipW:.41,thigh:.210,calf:.144,armW:.166,visor:true,   towel:true, sleeve:'band'},
+  wr:  {sx:.92, sy:1.06,sz:.93, shW:.60,chW:.42,waist:.275,hipW:.33,thigh:.158,calf:.114,armW:.128,visor:i===2,  towel:i===3,sleeve:'sleeve'},
+  te:  {sx:1.06,sy:1.05,sz:1.05,shW:.73,chW:.52,waist:.36,hipW:.41,thigh:.196,calf:.134,armW:.162,visor:false,  towel:false,sleeve:'band'},
+  line:{sx:1.18,sy:1.00,sz:1.18,shW:.84,chW:.62,waist:.50,hipW:.49,thigh:.232,calf:.156,armW:.188,visor:i===7,  towel:i===6,sleeve:'tape'}
  }[arch];
  const skinTones=[0xc58559,0xd9a378,0x8c5338,0xe3b692,0x6e3f28,0xb3734a];
  const skin=skinTones[(i*3+(tm.c&3))%skinTones.length],jc=tm.c,tc=tm.s,WH=0xf1f4f8,TAPE=0xf4f5f0,DK=0x11161e;
@@ -423,11 +443,12 @@ function mkP(tm,i){
   {y:.03,rx:hW*.95,rz:hW*.74,c:jc},
   {y:.10,rx:wst*1.0,rz:wst*.74,c:jc},
   {y:.20,rx:wst*.97,rz:wst*.72,zo:.004,c:jc},
-  {y:.32,rx:cW*.93,rz:cW*.73,zo:.008,c:jc},
-  {y:.46,rx:cW*1.03,rz:cW*.76,zo:.01,c:jc},
-  {y:.58,rx:cW*1.08,rz:cW*.76,zo:.008,c:jc},
-  {y:.67,rx:sW*.88,rz:cW*.74,zo:-.004,c:jc},
-  {y:.75,rx:sW*.66,rz:cW*.68,zo:-.006,c:jc},
+  {y:.32,rx:cW*.93,rz:cW*.74,zo:.01,c:jc},
+  {y:.46,rx:cW*1.04,rz:cW*.78,zo:.014,c:jc},
+  {y:.56,rx:cW*1.10,rz:cW*.80,zo:.016,c:jc},
+  {y:.63,rx:sW*.86,rz:cW*.79,zo:.01,c:jc},
+  {y:.69,rx:sW*.90,rz:cW*.76,zo:0,c:jc},
+  {y:.75,rx:sW*.68,rz:cW*.68,zo:-.006,c:jc},
   {y:.81,rx:cW*.50,rz:cW*.48,c:jc},
   {y:.84,rx:cW*.42,rz:cW*.40,c:tc}
  ],28);
@@ -435,12 +456,16 @@ function mkP(tm,i){
   tb.add(sphG,jc,sd*sW*.66,.72,0,sW*.34,cW*.27,cW*.62,0,0,-sd*.22);
   tb.add(torG(1,.1,Math.PI),tc,sd*sW*.66,.72,0,cW*.66,cW*.29,.3,0,Math.PI/2,0);
   tb.add(sphL,jc,sd*cW*.9,.1,0,.05,.14,wst*.6);
+  tb.add(sphG,pc,sd*hW*.42,-.1,-hW*.4,hW*.5,.15,hW*.42);   // glutes
  }
+ if(arch==='rb'||arch==='wr')tb.add(boxG,tc,0,-.01,-(hW*.76+.012),.17,.12,.03);   // back plate hanging below the pads
  tb.add(torG(cW*.44,.04,Math.PI*2),tc,0,.835,0,1,1,1,Math.PI/2,0,0);
  tb.mesh(torso);
  const nm=numMat(tm,NUM[i]),nw=Math.min(.44,cW*.92),nh=nw*1.04;
  const fn=new T.Mesh(numPatch(nw,nh,cW*1.0,cW*.75,.009,.44,true),nm);torso.add(fn);
  const bn2=new T.Mesh(numPatch(nw*1.08,nh*1.08,cW*1.0,cW*.75,.009,.45,false),nm);torso.add(bn2);
+ fn.geometry.translate(0,0,cW*.05+.006);   // chest plate now sits a little further forward
+ for(const sd of [-1,1])torso.add(new T.Mesh(shoulderPatch(sd,sd*sW*.66,.72,sW*.34,cW*.27,cW*.62),nm));   // shoulder ("TV") numbers
  let towel=null;
  if(B.towel){towel=new T.Group();towel.position.set(0,-.03,B.waist*.74);torso.add(towel);
   const t2=bld().add(boxG,WH,0,-.17,.008,.18,.34,.016).add(boxG,tc,0,-.32,.008,.184,.04,.02).mesh(towel);t2.castShadow=false}
@@ -461,8 +486,7 @@ function mkP(tm,i){
   .add(torG(.323,.006,Math.PI),DK,-.055,.26,-.03,1.02,.955,1,0,Math.PI/2,0)
   .add(torG(.323,.006,Math.PI),DK,.055,.26,-.03,1.02,.955,1,0,Math.PI/2,0);
  for(const sd of [-1,1]){
-  hb.add(sphL,tc,sd*.298,.32,-.06,.02,.075,.11)
-   .add(sphL,DK,sd*.286,.15,.03,.02,.07,.075)
+  hb.add(sphL,DK,sd*.286,.15,.03,.02,.07,.075)
    .add(sphL,0x9aa4b0,sd*.282,.255,.14,.018,.022,.022)
    .add(sphL,0x9aa4b0,sd*.27,.04,.18,.018,.022,.022)
    .add(sphL,DK,sd*.2,-.03,.18,.05,.065,.05);
@@ -476,16 +500,18 @@ function mkP(tm,i){
  for(const sd of [-1,1]){hb.bar([sd*.255,.215,.12],[sd*.275,.06,.07],.012,cageC);hb.bar([sd*mx(-.075)*.93,-.075,.03+mx(-.075)*.4],[sd*.2,-.03,.18],.011,cageC)}
  hb.add(sphL,cageC==WH?0xdfe6ee:0x2a3340,0,-.095,mz(-.075)+.012,.07,.028,.04);
  if(B.visor)hb.add(sphG,0x20405e,0,.185,.19,.255,.062,.14);
+ hb.add(boxG,WH,0,.425,.262,.11,.03,.02,-.5,0,0).add(boxG,WH,0,.1,-.412,.13,.035,.02);   // front and rear bumpers
  hb.mesh(head,HM);
+ for(const sd of [-1,1])head.add(new T.Mesh(helmetPatch(sd),logoMat(tm)));
 
  const gloveC=i%2===0?tc:jc;
  const makeArm=side=>{const aw=B.armW,sh=new T.Group();sh.position.set(side*(B.shW*.88),1.76,0);fallback.add(sh);
   const rg=(y,k,c,z=0)=>({y,rx:aw*k,rz:aw*k*.93,zo:z,c});
   bld().add(sphG,jc,0,-.03,0,aw*1.14,aw*1.04,aw*1.14)
-   .loft([rg(-.40,.86,skin),rg(-.30,.92,skin),rg(-.20,.99,skin),rg(-.155,1,skin),rg(-.15,1.03,tc),rg(-.125,1.035,tc),rg(-.12,1.04,jc),rg(-.06,1.07,jc),rg(-.02,1.05,jc)],14).mesh(sh);
+   .loft([rg(-.40,.80,skin),rg(-.34,.86,skin,-.006),rg(-.27,1.0,skin,.008),rg(-.20,1.07,skin,.014),rg(-.155,1.05,skin,.01),rg(-.15,1.08,tc,.008),rg(-.125,1.085,tc,.006),rg(-.12,1.09,jc,.004),rg(-.06,1.1,jc),rg(-.02,1.05,jc)],14).mesh(sh);   // bicep / tricep swell
   const el=new T.Group();el.position.set(0,-.38,0);sh.add(el);
   const fore=B.sleeve==='sleeve'?WH:skin,eb=bld().add(sphG,skin,0,0,0,aw*.85,aw*.82,aw*.85);
-  const fr=[rg(-.35,.66,TAPE),rg(-.29,.69,TAPE),rg(-.285,.71,fore),rg(-.20,.77,fore),rg(-.10,.84,fore),rg(-.02,.85,fore),rg(.04,.82,fore)];
+  const fr=[rg(-.35,.66,TAPE),rg(-.29,.69,TAPE),rg(-.285,.71,fore),rg(-.20,.80,fore),rg(-.10,.92,fore),rg(-.02,.88,fore),rg(.04,.82,fore)];
   if(B.sleeve==='band'||B.sleeve==='quarter'){fr.splice(5,0,rg(-.04,.86,fore),rg(-.035,.9,tc),rg(.035,.9,tc),rg(.04,.86,fore));fr.pop();fr.pop()}
   eb.loft(fr,12);
   eb.add(cylG(aw*.74,aw*.72,.03,12),tc,0,-.315,0);
@@ -501,15 +527,15 @@ function mkP(tm,i){
  const cleatC=i%2===0?0xf6f8fb:0x141a24;
  const makeLeg=side=>{const th=B.thigh,cv=B.calf,hip=new T.Group();hip.position.set(side*(B.hipW*.60),1.00,0);fallback.add(hip);
   const tr=(y,k,c,z=0)=>({y,rx:th*k,rz:th*k*1.03,zo:z,c});
-  bld().loft([tr(-.46,.80,pc),tr(-.36,.87,pc),tr(-.24,.98,pc),tr(-.12,1.05,pc),tr(-.03,1.04,pc),tr(.02,.98,pc)],16)
+  bld().loft([tr(-.46,.78,pc),tr(-.40,.80,pc,.004),tr(-.32,.92,pc,.012),tr(-.22,1.04,pc,.02),tr(-.12,1.08,pc,.014),tr(-.03,1.04,pc),tr(.02,.98,pc)],16)   // quad sweep
    .add(boxG,ps,side*(th*1.0+.004),-.22,0,.024,.38,.07)
    .add(sphL,pc,0,-.12,th*.95,th*.6,.12,.05)
    .mesh(hip);
   const knee=new T.Group();knee.position.set(0,-.42,0);hip.add(knee);
   const cr=(y,k,c,z=0)=>({y,rx:cv*k,rz:cv*k*1.02,zo:z,c});
   const kb=bld().add(sphG,pc,0,0,0,cv*1.06,cv*.95,cv*1.08)
-   .loft([cr(-.425,.70,TAPE),cr(-.35,.76,TAPE),cr(-.345,.78,WH),cr(-.24,.92,WH,-.012),cr(-.16,.98,WH,-.012),cr(-.135,.995,WH),cr(-.13,1.0,tc),cr(-.105,1.0,tc),cr(-.1,1.01,pc),cr(-.04,1.05,pc),cr(.02,1.06,pc)],14)
-   .add(sphL,ps,0,-.02,cv*1.04,cv*.74,cv*.5,.03)
+   .loft([cr(-.425,.70,TAPE),cr(-.35,.76,TAPE),cr(-.345,.78,WH),cr(-.28,.86,WH,-.014),cr(-.275,.87,jc,-.015),cr(-.22,.99,jc,-.026),cr(-.16,1.02,jc,-.02),cr(-.135,.995,jc,-.006),cr(-.13,1.0,tc),cr(-.105,1.0,tc),cr(-.1,1.01,pc),cr(-.04,1.05,pc),cr(.02,1.06,pc)],14)
+   .add(sphL,pc,0,-.02,cv*1.04,cv*.78,cv*.6,.04)   // knee pad
    .add(sphG,cleatC,0,-.425,-.005,.095,.075,.1)
    .add(sphG,cleatC,0,-.443,.125,.118,.058,.19)
    .add(sphG,tc,0,-.452,.255,.112,.04,.075)
