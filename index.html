@@ -650,11 +650,14 @@ const go=(p,tx,tz,s,dt)=>{const dx=tx-p.p.x,dz=tz-p.p.z,d=H(dx,dz)||1,k=Math.min
 drive=(p,ix,iz,s,dt)=>{const m=H(ix,iz)||1,a=Math.min(1,dt*8.5),on=ix||iz?1:0;p.v.x+=(ix/m*s*on-p.v.x)*a;p.v.z+=(iz/m*s*on-p.v.z)*a},
 fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),fd=()=>{S.fd=Math.min(100,S.yd+10)},ck=()=>{if(S.ot)S.over=1},ydOf=(h)=>Math.round(50+L.D*h.p.z);
 function bn(t){const e=$('bn');e.textContent=t;e.style.opacity=1;clearTimeout(bt);bt=setTimeout(()=>e.style.opacity=0,1900)}
-function place(p,i,x,f,fc,off){p.p.set(x,0,L.lz+L.D*f);p.v.set(0,0,0);p.o.rotation.set(0,fc>0?0:Math.PI,0);p.fl=p.tcd=p.jk=p.tr=p.jp=p.dv=p.swat=p.bl=p.throwAnim=p.throwWindup=p.hitStagger=p.tackleLock=0;p.throwQueue=null;p.kickAnim=null;p.tk=null;p.lunge=0;if(p.fg){p.fg.rotation.set(0,0,0);p.fg.position.set(0,1,0)}p.bk=p.rec=p.idle=p.ait=0;p.hq=p.pu=null;p.sta=1;const r=off?AO:AD;p.spd=p.b*r[0][i];p.str=r[1][i];p.cat=r[2][i]*(off?p.tm.pa:1);p.tkl=(r[3]?r[3][i]:.9)*p.tm.de}
+function place(p,i,x,f,fc,off){p.p.set(x,0,L.lz+L.D*f);p.v.set(0,0,0);p.o.rotation.set(0,fc>0?0:Math.PI,0);p.fl=p.tcd=p.jk=p.tr=p.jp=p.dv=p.swat=p.bl=p.throwAnim=p.throwWindup=p.hitStagger=p.tackleLock=0;p.throwQueue=null;p.kickAnim=null;p.tk=null;p.lunge=0;p.snapA=0;if(p.fg){p.fg.rotation.set(0,0,0);p.fg.position.set(0,1,0)}p.bk=p.rec=p.idle=p.ait=0;p.hq=p.pu=null;p.sta=1;const r=off?AO:AD;p.spd=p.b*r[0][i];p.str=r[1][i];p.cat=r[2][i]*(off?p.tm.pa:1);p.tkl=(r[3]?r[3][i]:.9)*p.tm.de}
 function setup(off,def){const o=S.pos,D=o?-1:1,lz=D*(S.yd-50),O=S.T[o],E=S.T[1-o];
 L={D,lz,O,E,off,def,k:off.t,t:-.5,h:O[0],fly:null,end:0,sc:0,ctl:null,ct:0,bk:[],ps:0,pst:0,sn:0,ret:0};
 O.forEach((p,i)=>place(p,i,OF[i][0],OF[i][1],D,1));E.forEach((p,i)=>place(p,i,DF[i][0],DF[i][1],-D,0));
 const st=off.t;
+// Run plays: QB under center, RB directly behind (singleback). Pass plays stay in the shotgun.
+L.uc=st==='r'?1:0;
+if(L.uc){place(O[0],0,0,-1.6,D,1);place(O[1],1,0,-5.4,D,1)}
 const setST=(i,x,f)=>{place(O[i],i,x,f,D,1);O[i].p.set(x,0,lz+D*f)};
 if(st==='f'||st==='xp'){
  // Five-man protection line, two wings and two wide edge protectors.
@@ -833,7 +836,7 @@ L.E.forEach(d=>{if(d.fl>0)return;const dx=h.p.x-d.p.x,dz=h.p.z-d.p.z,q=dx*dx+dz*
 go(h,h.p.x+sx*16+(Math.abs(h.p.x)>19?-Math.sign(h.p.x)*5:0),h.p.z+D*12,h.spd*(nr>6?1.18:1),dt);if(nr<2.4&&h.jk<=0&&R()<1-Math.pow(.95,dt*60)){h.jk=.4;h.v.x+=(sx>=0?1:-1)*6}}
 
 /* ===== snap + offensive line blocking AI ===== */
-function snap(){const{O,E}=L;BF.Space=0;L.ps=0;L.t=0;L.sn=.3;O.concat(E).forEach(p=>{p.bl=0});snd('h');if(S.pos==0){bn('HUT!');clearTimeout(bt);bt=setTimeout(()=>$('bn').style.opacity=0,650)}blkInit()}
+function snap(){const{O,E}=L;BF.Space=0;L.ps=0;L.t=0;L.sn=.3;L.snapFrom=ball.position.clone();O[8].snapA=.3;O.concat(E).forEach(p=>{p.bl=0});snd('h');if(S.pos==0){bn('HUT!');clearTimeout(bt);bt=setTimeout(()=>$('bn').style.opacity=0,650)}blkInit()}
 function blkInit(){const{D,lz,O,E,def,off}=L,pass=L.k=='p',OL=O.slice(6),TE=O[5],RB=O[1];
 L.bk=[];L.rs=new Set(E.filter((d,s)=>pass?def.rush.includes(s):(d.p.z-lz)*D<8.5&&Math.abs(d.p.x)<10));
 let B=OL.slice(),extra=0;
@@ -1072,8 +1075,8 @@ else if(s==1){
 
 if(h===Q&&!fy&&Q.throwWindup<=0){
 if(pass&&u){if(ix||iz)drive(Q,ix,iz,5.2,dt);else if(off.roll&&L.t<1.5)go(Q,7,lz-D*3.5,4.2,dt);else go(Q,Q.p.x,Q.p.z,0,dt);if((Q.p.z-lz)*D>.8)L.sc=1}
-else if(!pass&&u){
- if(ix||iz)drive(Q,ix,iz,3.8,dt);else go(Q,off.ln*.25,lz-D*3.2,2.8,dt);
+else if(!pass){
+ if(u&&(ix||iz))drive(Q,ix,iz,3.8,dt);else go(Q,off.ln*.25,lz-D*(L.uc?2.6:3.2),L.uc?3.6:2.8,dt);
 }
 else if(pass&&L.t>1.3){const rd=off.pri!=null?[off.pri,0,1]:[0,1,4],sep=r=>Math.min(...E.map(d=>H(d.p.x-r.p.x,d.p.z-r.p.z)));let th=-1;
 rd.forEach((i,k)=>{if(th<0&&!rec[i].bk&&L.t>1.3+k*.6&&sep(rec[i])>3.5-k*.4)th=i});
@@ -1117,6 +1120,7 @@ const STN=(P,h,a0,a1,ar,hd)=>{const leg=a=>{const b=Math.acos(cl((h-.42*Math.cos
 const ST={
  three:STN(1.15,.62,-.75,-.5,[-.55,-.12,-.9,-.18,.06,0],-.95),
  qb:STN(.22,.9,-.25,-.1,[-.9,-.25,-.9,-.9,.25,-.9],-.15),
+ qbc:STN(.55,.8,-.45,-.35,[-.55,.15,-.6,-.55,-.15,-.6],-.5),
  rb:STN(.6,.82,-.45,-.3,[-.35,-.15,-.35,-.35,.15,-.35],-.5),
  wr:STN(.45,.86,-.6,.05,[-.5,-.1,-1.1,.15,.1,-1],-.38),
  lb:STN(.55,.8,-.45,-.45,[-.35,-.15,-.35,-.35,.15,-.35],-.48),
@@ -1128,7 +1132,7 @@ function stanceOf(p){
  if(H(p.v.x,p.v.z)>.4)return null;
  const off=L.O.includes(p),i=p.i;
  if(kick)return (off?i>=4:i<=3)?ST.three:null;
- if(off)return i>=5?ST.three:i===0?ST.qb:i===1?ST.rb:ST.wr;
+ if(off)return i>=5?ST.three:i===0?(L.uc?ST.qbc:ST.qb):i===1?ST.rb:ST.wr;
  return i<=3?ST.three:i<=6?ST.lb:ST.db}
 
 /* ==================== MADDEN-STYLE PROCEDURAL KINEMATICS ==================== */
@@ -1245,6 +1249,8 @@ function anim(dt){
    }else{
     const wr=1-u;lArmX=-1.5*wr-.6*u;lArmZ=-.3-.5*u;lElbX=-.7*wr-.3;rArmX=-1.5*wr-.6*u;rArmZ=.3+.5*u;rElbX=-.7*wr-.3;
    }
+  }else if(p.snapA>0){spc=1;
+   const u=1-p.snapA/.3;rArmX=-.2+1.3*u;rArmZ=-.1;rElbX=-.2;lArmX=-.9;lArmZ=-.12;lElbX=-.6;
   }else if(stK){spc=1;
    [lArmX,lArmZ,lElbX,rArmX,rArmZ,rElbX]=stK.ar;torsoTwist=0;
   }else if(kicking){spc=1;
@@ -1372,6 +1378,7 @@ function anim(dt){
   }
   if(diving&&p.dv-dt<=0&&!p.tk&&!(L&&L.end)){const ry=p.o.rotation.y;startTk(p,'t',Math.sin(ry),Math.cos(ry),{delay:0,fd:.32});p.fl=1.1}
   p.jp=Math.max(0,p.jp-dt);p.tcd-=dt;p.jk-=dt;p.tr-=dt;p.dv-=dt;p.swat-=dt;
+  p.snapA=Math.max(0,(p.snapA||0)-dt);
   p.throwAnim=Math.max(0,p.throwAnim-dt);p.hitStagger=Math.max(0,p.hitStagger-dt);p.tackleLock=Math.max(0,p.tackleLock-dt);
  });
 }
@@ -1401,12 +1408,17 @@ function ballUpd(dt){
   ball.position.copy(L.kickHoldPos);ball.rotation.set(-.28,0,.08);
  }else if(S.ph==='kick'&&L.kickSpot){
   ball.position.copy(L.kickSpot);ball.rotation.set(0,0,0);
- }else if(L.ps){
-  ball.position.set(0,.3,L.lz);ball.rotation.set(0,0,0);
+ }else if(L.ps||S.ph==='pc'){
+  // Ball sits under the center's snapping hand.
+  const C=L.O&&L.O[8];
+  if(C&&C.hands&&!C.glbModel){C.hands[1].getWorldPosition(ball.position);ball.position.y=Math.max(.24,ball.position.y-.12)}else ball.position.set(0,.3,L.lz);
+  ball.rotation.set(0,L.D>0?0:Math.PI,0);
  }else if(L.sn>0&&L.h){
-  const C=L.O[8],u=1-L.sn/.3,Q=L.h;
-  ball.position.set(C.p.x+(Q.p.x-C.p.x)*u,.35+1.15*u+Math.sin(u*Math.PI)*.45,C.p.z+(Q.p.z-C.p.z)*u);
-  ball.rotation.set(0,Math.atan2(Q.p.x-C.p.x,Q.p.z-C.p.z),u*9);
+  // Snap: short exchange under center, or a spiral back to the shotgun QB.
+  const C=L.O[8],u=1-L.sn/.3,Q=L.h,a=L.snapFrom||V(C.p.x,.35,C.p.z),qy=Q.o.rotation.y,reach=L.uc?.62:.4;
+  const tx=Q.p.x+Math.sin(qy)*reach,tz=Q.p.z+Math.cos(qy)*reach,ty=L.uc?.85:1.5;
+  ball.position.set(a.x+(tx-a.x)*u,a.y+(ty-a.y)*u+(L.uc?0:Math.sin(u*Math.PI)*.45),a.z+(tz-a.z)*u);
+  ball.rotation.set(0,Math.atan2(tx-a.x,tz-a.z),L.uc?0:u*9);
  }else if(L.h){
   const h=L.h,o=h.o.rotation.y,isQB=h===L.O[0]&&L.k==='p'&&!L.sc;
   const rx=Math.cos(o),rz=-Math.sin(o);
@@ -1452,13 +1464,16 @@ if(L){
   p.p.z=cl(p.p.z+p.v.z*dt,-60.5,60.5);
  });
  const A=S.A,nA=A.length;
- for(let pass=0;pass<2;pass++){
+ // Players are frozen pre-snap, and the under-center QB overlaps the center until he drops back.
+ const noCol=!!(L.ps||S.ph==='pc'),ucA=L.uc&&L.O&&L.t<.8?L.O[0]:null,ucB=ucA?L.O[8]:null;
+ if(!noCol)for(let pass=0;pass<2;pass++){
   for(let i=0;i<nA;i++){
    const a=A[i];if(a.fl>0&&!a.tk)continue;
    const rA=a.arch=='line'?.78:.58;
    const wA=a.tk?.22:1;
    for(let j=i+1;j<nA;j++){
     const b=A[j];if(b.fl>0&&!b.tk)continue;
+    if(ucA&&((a===ucA&&b===ucB)||(a===ucB&&b===ucA)))continue;
     const rB=b.arch=='line'?.78:.58;
     const wB=b.tk?.22:1;
     const minD=rA+rB;
