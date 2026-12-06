@@ -115,13 +115,34 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-of
 .hfoot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:6px 20px;padding:12px 5vw;font:700 11px system-ui;color:rgba(244,247,251,.75);background:linear-gradient(0deg,rgba(0,0,0,.65),transparent)}.hfoot b{background:rgba(255,255,255,.15);color:#fff;padding:1px 6px;border-radius:2px;margin-right:5px}
 @keyframes hIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
 @media(max-width:700px){.mu{flex-direction:column;gap:6px}.tcard{width:88vw;padding:10px 54px}.tcard .lg{width:56px;height:56px;font-size:32px}.tcard .rt{display:none}.vs{font-size:26px}.hm{justify-content:flex-start;overflow:auto}}
-@keyframes bnIn{from{transform:skewX(-12deg) translateX(-55vw);opacity:0}to{transform:skewX(-12deg) translateX(0);opacity:1}}
+/* roster screen */
+.rhd{display:flex;align-items:center;gap:12px}
+#rtm{display:flex;align-items:center;gap:14px;padding:10px 28px;min-width:min(560px,70vw);background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 85%,#fff),var(--tc) 40%,color-mix(in srgb,var(--tc) 55%,#000));clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+#rtm .lg{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bc);border:3px solid var(--ts);color:var(--ts);font:900 italic 21px system-ui}
+#rtm .nm{font:900 italic 24px system-ui;text-shadow:0 2px 3px rgba(0,0,0,.45)}#rtm .st2{font:800 11px system-ui;letter-spacing:.08em;opacity:.92}
+.rbd{display:flex;gap:16px;width:min(1180px,94vw);height:min(560px,58vh)}
+.rls{flex:1.7;overflow:auto;background:rgba(4,9,18,.82);border:1px solid rgba(255,255,255,.08)}
+.rls table{width:100%;border-collapse:collapse;font:700 13px system-ui}
+.rls th{position:sticky;top:0;z-index:1;background:#0b1424;padding:8px 6px;font:800 10px system-ui;letter-spacing:.12em;opacity:.9}
+.rls td{padding:5px 6px;text-align:center;border-top:1px solid rgba(255,255,255,.06);white-space:nowrap}.rls td.nm{text-align:left;font-weight:800}
+.rls td small{font:800 9px system-ui;letter-spacing:.08em;opacity:.7}
+.rls tr.row{cursor:pointer}.rls tr.row:hover{background:rgba(255,255,255,.07)}.rls tr.rsel{background:rgba(255,212,0,.2)}
+.rv{display:inline-block;min-width:28px;padding:1px 4px;border-radius:3px;font-weight:900;color:#0b1424}
+.skd{display:inline-block;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.4);vertical-align:middle}
+.red{flex:1;overflow:auto;background:rgba(4,9,18,.9);border:1px solid rgba(255,255,255,.08);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.red label{display:grid;grid-template-columns:70px 1fr 56px;align-items:center;gap:8px;font:800 11px system-ui;letter-spacing:.08em}.red label.w{grid-template-columns:70px 1fr}
+.red input[type=text],.red input[type=number]{background:#0b1424;color:#fff;border:1px solid rgba(255,255,255,.22);padding:6px 8px;font:700 14px system-ui;border-radius:3px;width:100%;box-sizing:border-box}
+.red input[type=range]{width:100%;accent-color:var(--gold)}
+.sk{display:flex;gap:7px}.sk button{width:28px;height:28px;padding:0;border-radius:50%;border:3px solid transparent}.sk button.on{border-color:var(--gold)}
+.rbtn{display:flex;gap:10px;margin-top:4px}
+@media(max-width:800px){.rbd{flex-direction:column;height:auto}.rls{max-height:40vh}}@keyframes bnIn{from{transform:skewX(-12deg) translateX(-55vw);opacity:0}to{transform:skewX(-12deg) translateX(0);opacity:1}}
 </style></head><body>
 <div id="vg"></div><div id="sb"></div><div id="bn" aria-live="polite"></div><div id="mt"><i></i></div><div id="hint"></div><div id="aimui"><div id="aimline"></div><div id="aimtarget"></div><div id="aimlabel"></div></div><div id="tb"><button id="pb" title="Pause and controls">☰ Pause</button><button id="sd" title="Sound on/off">🔊</button></div><div id="tc"><div id="js"><div id="jk"></div></div><div id="ab"><b id="b1">SPRINT</b><b id="b2">ACTION</b><b id="b3">TRUCK</b><b id="b4">JUKE</b><b id="b5">SPIN</b></div></div>
 <div class="ov on" id="mn"><div id="home">
  <div class="hl"><div class="hlogo"><b>GRIDIRON</b><b class="b2">BLITZ</b><span>3D FOOTBALL</span></div>
   <div class="hpane on" id="h-main">
    <button class="ht big" data-to="h-match"><em>PLAY NOW</em><small>Quick play · choose your matchup and kick off</small></button>
+   <button class="ht" data-to="h-roster"><em>ROSTERS</em><small>View and edit every team's players and ratings</small></button>
    <button class="ht" data-to="h-opt"><em>GAME OPTIONS</em><small>Quarter length · time of day · weather</small></button>
    <button class="ht" data-to="h-ctl"><em>CONTROLS</em><small>Keyboard, mouse and touch</small></button>
   </div>
@@ -139,7 +160,12 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-of
   <div class="hopts"></div>
   <div class="hbar"><button class="hb" data-to="h-main">◀ BACK</button><button id="go">KICK OFF ▶</button></div>
  </div>
- <div class="hfoot"></div>
+ <div class="hpane hm" id="h-roster">
+  <div class="rhd"><button class="hb" id="rp">◀</button><div id="rtm"></div><button class="hb" id="rn">▶</button></div>
+  <div class="seg" id="rtabs"></div>
+  <div class="rbd"><div class="rls" id="rls"></div><div class="red" id="red"></div></div>
+  <div class="hbar"><button class="hb" data-to="h-main">◀ BACK</button><button class="hb" id="rreset">RESET TEAM</button></div>
+ </div> <div class="hfoot"></div>
  <div hidden><select id="t0"></select><select id="t1"></select>
   <select id="tod"><option value="auto" selected>Auto</option><option value="0">Day</option><option value="0.5">Golden hour</option><option value="1">Primetime</option></select>
   <select id="wx"><option value="0">Clear</option><option value="1">Rain</option></select>
@@ -1094,7 +1120,13 @@ function rosterTeam(d,i){const hexN=h=>typeof h==='string'?parseInt(h.replace('#
   m=v=>Math.max(.82,Math.min(1.18,1+(v-78)*.012)),pa=m(av([off[0],off[0],off[0],off[2],off[3],off[4],off[5]])),ru=m(av([off[1],off[1],off[1],...off.slice(6)])),de=m(av(def));
  return{n:d.n,city:d.city,full:d.city+' '+d.n,a:d.a,c:hexN(d.c),s:hexN(d.s),conf:d.conf,div:d.div,off,def,kk:d.k,pp:d.p,pa,ru,de,
   k:pa>ru+.05?'Pass-first':ru>pa+.05?'Run-first':'Balanced',ovr:Math.round(av([...off,...def])),home:DOMES.has(d.a)?4:i%4}}
+/* Roster edits made on the ROSTERS screen are saved in this browser (localStorage) as per-player overrides on top of
+   the league data above; NFL0 keeps the original lineups for "reset". */
+const NFL0=JSON.parse(JSON.stringify(NFL)),RKEY='gb_roster_v1';let ROVR={};try{ROVR=JSON.parse(localStorage.getItem(RKEY)||'{}')||{}}catch(e){ROVR={}}
+NFL.forEach(t=>{const o=ROVR[t.a];if(!o)return;['off','def'].forEach(sd=>{for(const s in o[sd]||{})if(t[sd][s])t[sd][s]=o[sd][s].slice()});if(o.k)t.k=o.k.slice();if(o.p)t.p=o.p.slice()});
 const TM=NFL.map(rosterTeam);
+function rosterSave(){try{localStorage.setItem(RKEY,JSON.stringify(ROVR))}catch(e){}}
+function rosterRebuild(i){TM[i]=rosterTeam(NFL[i],i)}
 const OP=[
   // --- RUN PLAYS (1–18) ---
   {n:'Inside Zone',t:'r',ln:0,hd:.55},
@@ -3366,19 +3398,20 @@ function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000
 
 /* input & menu */
 const pz=v=>{S.paused=v;$('ps').classList.toggle('on',v)};
-addEventListener('keydown',e=>{if(e.code=='Escape'&&S&&S.T&&S.ph!='over'){pz(!S.paused);return}if(e.code.startsWith('Arrow')||e.code=='Space'||e.code in WASD)e.preventDefault();
+const typing=e=>!!(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));   // keys go to the field, not the game
+addEventListener('keydown',e=>{if(typing(e))return;if(e.code=='Escape'&&S&&S.T&&S.ph!='over'){pz(!S.paused);return}if(e.code.startsWith('Arrow')||e.code=='Space'||e.code in WASD)e.preventDefault();
 if(S&&S.ph=='pc'&&!S.paused&&PCS&&pcKey(e))return;if(!K[e.code]){J[e.code]=1;if(e.code in KM)t0[e.code]=performance.now();if(e.code=='KeyT'&&S&&S.ph=='pc'&&S.to[0]>0){S.to[0]--;S.pk=25}}K[e.code]=1;if(WASD[e.code])K[WASD[e.code]]=1});
 addEventListener('keyup',e=>{K[e.code]=0;if(WASD[e.code])K[WASD[e.code]]=0;if(e.code in KM&&t0[e.code]){TQ.push({k:KM[e.code],h:(performance.now()-t0[e.code])/1000});t0[e.code]=0}});
 $('rs').onclick=()=>pz(false);
 $('tod').onchange=$('wx').onchange=()=>{TD.auto=0;TD.tt=TD.t=$('tod').value=='auto'?0:+$('tod').value;setWeather(+$('wx').value)};
-addEventListener('keydown',e=>{if(!S||!S.T||S.paused)return;
+addEventListener('keydown',e=>{if(typing(e)||!S||!S.T||S.paused)return;
  if(e.code=='KeyB'){TD.auto=0;TD.tt=TD.tt<.25?.5:TD.tt<.75?1:0;bn(['1:00 PM · DAY GAME','4:25 PM · GOLDEN HOUR','8:20 PM · PRIMETIME'][TD.tt==0?0:TD.tt==.5?1:2])}
  if(e.code=='KeyG'){setWeather(RAIN?0:1);bn(RAIN?'RAIN MOVES IN':'SKIES CLEAR')}
  if(e.code=='KeyV'){BLOOM=!BLOOM;bn(BLOOM?'BLOOM ON':'BLOOM OFF')}});
 ['t0','t1'].forEach(id=>TM.forEach((t,i)=>$(id).add(new Option((t.full||t.n)+' ('+t.k+')',i))));$('t1').value=1;
 /* home screen */
 const HOME={pane:'h-main',i:0},clk=()=>snd('k'),stdPick=()=>$('std').value=='home'?TM[+$('t0').value].home:+$('std').value;
-function hGo(id){HOME.pane=id;document.querySelectorAll('#home .hpane').forEach(p=>p.classList.toggle('on',p.id==id));$('mn').classList.toggle('match',id=='h-match');hSel(0)}
+function hGo(id){HOME.pane=id;document.querySelectorAll('#home .hpane').forEach(p=>p.classList.toggle('on',p.id==id));$('mn').classList.toggle('match',id=='h-match'||id=='h-roster');if(id=='h-roster')rShow();hSel(0)}
 function hItems(){return[...document.querySelectorAll('#'+HOME.pane+' .ht,#'+HOME.pane+' .hb')]}
 function hSel(i){const it=hItems();if(!it.length)return;HOME.i=(i+it.length)%it.length;it.forEach((b,j)=>b.classList.toggle('sel',j==HOME.i))}
 document.querySelectorAll('#home [data-to]').forEach(b=>b.onclick=()=>{clk();hGo(b.dataset.to)});
@@ -3392,8 +3425,51 @@ function hTeams(){[0,1].forEach(k=>{const i=+$('t'+k).value,t=TM[i],ov=t.ovr!=nu
  '<div class="key">'+(k?'Q / E':'◀ / ▶')+' CHANGE TEAM</div><button class="ar l">◀</button><button class="ar r">▶</button>';
  el.querySelector('.ar.l').onclick=()=>hTeam(k,-1);el.querySelector('.ar.r').onclick=()=>hTeam(k,1)})}
 function hTeam(k,d){clk();let v=+$('t'+k).value;do v=(v+d+TM.length)%TM.length;while(v==+$('t'+(1-k)).value);$('t'+k).value=v;hTeams();if(k==0){buildStadium(stdPick());field(v,+$('t1').value)}}
-document.querySelector('#home .hfoot').innerHTML='<span><b>↑↓</b>Navigate</span><span><b>ENTER</b>Select</span><span><b>ESC</b>Back</span><span><b>◀▶ / Q E</b>Change teams</span>';
+/* roster screen: browse any team's starters (offense / defense / kickers) and edit a player's name, number, ratings and skin tone */
+const RS={i:-1,tab:0,sel:0,rt:0},RTABS=['OFFENSE','DEFENSE','KICKERS'],RSK=['#f0c9a6','#dcab84','#bf8a5e','#96603c','#70442a','#4f2f1d'],
+ esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
+ rLab=(tab,s)=>tab==2?['KPW','KAC']:tab==0?(s==0?['THP','THA']:s==1?['ELU','CTH']:s<6?['CTH','RTE']:['RBK','PBK']):(s<4?['TAK','PRS']:s<7?['TAK','COV']:['COV','TAK']),
+ rv=v=>'<span class="rv" style="background:'+(v>=90?'#3ee07a':v>=80?'#b6e94a':v>=70?'#ffd400':'#ff8a3c')+'">'+v+'</span>',
+ rRows=()=>{const d=NFL[RS.i];return RS.tab==0?d.off:RS.tab==1?d.def:[d.k,d.p]},
+ rEd=j=>{const o=ROVR[NFL[RS.i].a];return !!o&&(RS.tab==2?!!o[j?'p':'k']:!!(o[RS.tab?'def':'off']||{})[j])};
+function rShow(){if(RS.i<0)RS.i=+$('t0').value;const t=TM[RS.i],h=$('rtm');h.style.setProperty('--tc',hx(t.c));h.style.setProperty('--ts',hx(t.s));
+ h.innerHTML='<div class="lg">'+t.a+'</div><div><div class="nm">'+t.full.toUpperCase()+'</div><div class="st2">'+t.conf+' '+t.div.toUpperCase()+' · '+t.k.toUpperCase()+' · OVR '+t.ovr+' · '+(RS.i+1)+' / '+TM.length+'</div></div>';
+ $('rtabs').innerHTML=RTABS.map((n,j)=>'<button class="'+(j==RS.tab?'on':'')+'" data-t="'+j+'">'+n+'</button>').join('');
+ $('rtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{clk();RS.tab=+b.dataset.t;RS.sel=0;rShow()});
+ const K=RS.tab==2,ed='<small style="color:var(--gold)"> ✎ EDITED</small>';
+ let s='<table><tr><th>POS</th><th>#</th><th style="text-align:left">NAME</th>'+(K?'<th>KPW</th><th>KAC</th>':'<th>OVR</th><th>SPD</th><th>STR</th><th colspan="2">POSITION</th><th>SKIN</th>')+'</tr>';
+ rRows().forEach((r,j)=>{const L=rLab(RS.tab,j);s+='<tr class="row'+(j==RS.sel?' rsel':'')+'" data-j="'+j+'">'+(K?'<td>'+(j?'P':'K')+'</td><td>'+r[1]+'</td><td class="nm">'+esc(r[0])+(rEd(j)?ed:'')+'</td><td>'+rv(r[2])+'</td><td>'+rv(r[3])+'</td>'
+  :'<td>'+r[0]+'</td><td>'+r[1]+'</td><td class="nm">'+esc(r[2])+(rEd(j)?ed:'')+'</td><td>'+rv(r[3])+'</td><td>'+rv(r[4])+'</td><td>'+rv(r[5])+'</td><td><small>'+L[0]+'</small> '+rv(r[6])+'</td><td><small>'+L[1]+'</small> '+rv(r[7])+'</td><td><span class="skd" style="background:'+RSK[cl(r[8]||3,1,6)-1]+'"></span></td>')+'</tr>'});
+ $('rls').innerHTML=s+'</table>';
+ $('rls').querySelectorAll('tr.row').forEach(tr=>tr.onclick=()=>{clk();RS.sel=+tr.dataset.j;rShow()});
+ const on=$('rls').querySelector('tr.rsel');on&&on.scrollIntoView({block:'nearest'});RS.rt=0;$('rreset').textContent='RESET TEAM';rEditor()}
+function rEditor(){const r=rRows()[RS.sel],K=RS.tab==2,L=rLab(RS.tab,RS.sel),e=$('red'),
+  sl=(id,lab,v)=>'<label>'+lab+'<input type="range" id="'+id+'r" min="25" max="99" value="'+v+'"><input type="number" id="'+id+'" min="25" max="99" value="'+v+'"></label>';
+ let h='<div class="st2" style="font:900 italic 18px system-ui">'+(K?(RS.sel?'P':'K'):r[0])+' · EDIT PLAYER</div><label class="w">NAME<input type="text" id="re_n" maxlength="24" value="'+esc(K?r[0]:r[2])+'"></label><label class="w">NUMBER<input type="number" id="re_num" min="0" max="99" value="'+r[1]+'"></label>';
+ h+=K?sl('re_a',L[0],r[2])+sl('re_b',L[1],r[3]):sl('re_o','OVR',r[3])+sl('re_s','SPD',r[4])+sl('re_t','STR',r[5])+sl('re_a',L[0],r[6])+sl('re_b',L[1],r[7])+'<label class="w">SKIN<div class="sk">'+RSK.map((c,j)=>'<button data-s="'+(j+1)+'" class="'+(cl(r[8]||3,1,6)==j+1?'on':'')+'" style="background:'+c+'"></button>').join('')+'</div></label>';
+ e.innerHTML=h+'<div class="rbtn"><button class="hb" id="rsave">SAVE PLAYER</button><button class="hb" id="rrp">RESET PLAYER</button></div><div class="st2" id="rmsg" style="opacity:.75">'+(rEd(RS.sel)?'Edited player · ':'')+'Edits are saved in this browser.</div>';
+ e.querySelectorAll('input[type=range]').forEach(rg=>{const n=$(rg.id.slice(0,-1));rg.oninput=()=>n.value=rg.value;n.oninput=()=>rg.value=n.value});
+ e.querySelectorAll('.sk button').forEach(b=>b.onclick=()=>e.querySelectorAll('.sk button').forEach(x=>x.classList.toggle('on',x==b)));
+ $('rsave').onclick=rSavePlayer;$('rrp').onclick=rResetPlayer}
+function rCommit(){rosterSave();rosterRebuild(RS.i);hTeams()}
+function rSavePlayer(){const d=NFL[RS.i],K=RS.tab==2,r=rRows()[RS.sel].slice(),g=id=>cl(Math.round(+$(id).value||0),25,99),nm=$('re_n').value.trim().replace(/\s+/g,' ').slice(0,24);
+ if(!nm){$('rmsg').textContent='Name cannot be empty.';return}
+ const num=cl(Math.round(+$('re_num').value||0),0,99);
+ if(K){r[0]=nm;r[1]=num;r[2]=g('re_a');r[3]=g('re_b')}else{const sb=$('red').querySelector('.sk button.on');r[1]=num;r[2]=nm;r[3]=g('re_o');r[4]=g('re_s');r[5]=g('re_t');r[6]=g('re_a');r[7]=g('re_b');if(sb)r[8]=+sb.dataset.s}
+ const o=ROVR[d.a]||(ROVR[d.a]={});
+ if(K){const k=RS.sel?'p':'k';d[k]=r;o[k]=r.slice()}else{const sd=RS.tab?'def':'off';d[sd][RS.sel]=r;(o[sd]||(o[sd]={}))[RS.sel]=r.slice()}
+ clk();rCommit();rShow();$('rmsg').textContent='Saved · '+nm+' will play with these ratings in your next game.'}
+function rResetPlayer(){const d=NFL[RS.i],d0=NFL0[RS.i],o=ROVR[d.a];
+ if(RS.tab==2){const k=RS.sel?'p':'k';d[k]=d0[k].slice();if(o)delete o[k]}else{const sd=RS.tab?'def':'off';d[sd][RS.sel]=d0[sd][RS.sel].slice();if(o&&o[sd]){delete o[sd][RS.sel];if(!Object.keys(o[sd]).length)delete o[sd]}}
+ if(o&&!Object.keys(o).length)delete ROVR[d.a];clk();rCommit();rShow();$('rmsg').textContent='Player reset to original ratings.'}
+function rResetTeam(){const d=NFL[RS.i],d0=NFL0[RS.i];clk();if(!RS.rt){RS.rt=1;$('rreset').textContent='CONFIRM RESET?';return}
+ delete ROVR[d.a];d.off=d0.off.map(r=>r.slice());d.def=d0.def.map(r=>r.slice());d.k=d0.k.slice();d.p=d0.p.slice();rCommit();rShow();$('rmsg').textContent=TM[RS.i].full+' reset to original roster.'}
+function rTeam(dl){clk();RS.i=(RS.i+dl+TM.length)%TM.length;RS.sel=Math.min(RS.sel,rRows().length-1);rShow()}
+function rTab(dl){clk();RS.tab=(RS.tab+dl+3)%3;RS.sel=0;rShow()}
+function rMove(dl){const n=rRows().length;RS.sel=(RS.sel+dl+n)%n;rShow()}
+$('rp').onclick=()=>rTeam(-1);$('rn').onclick=()=>rTeam(1);$('rreset').onclick=rResetTeam;document.querySelector('#home .hfoot').innerHTML='<span><b>↑↓</b>Navigate</span><span><b>ENTER</b>Select</span><span><b>ESC</b>Back</span><span><b>◀▶ / Q E</b>Change teams</span>';
 addEventListener('keydown',e=>{if(S||!$('mn').classList.contains('on'))return;const c=e.code;
+ if(HOME.pane=='h-roster'){if(typing(e)){if(c=='Escape')e.target.blur();return}if(c=='ArrowLeft'||c=='KeyA')rTeam(-1);else if(c=='ArrowRight'||c=='KeyD')rTeam(1);else if(c=='KeyQ')rTab(-1);else if(c=='KeyE')rTab(1);else if(c=='ArrowUp'||c=='KeyW')rMove(-1);else if(c=='ArrowDown'||c=='KeyS')rMove(1);else if(c=='Enter')$('rsave').click();else if(c=='Escape'||c=='Backspace')hGo('h-main');else return;e.preventDefault();return}
  if(HOME.pane=='h-match'){if(c=='ArrowLeft'||c=='KeyA')hTeam(0,-1);else if(c=='ArrowRight'||c=='KeyD')hTeam(0,1);else if(c=='KeyQ')hTeam(1,-1);else if(c=='KeyE')hTeam(1,1);else if(c=='Enter'||c=='Space')$('go').click();else if(c=='Escape'||c=='Backspace')hGo('h-main');else return;e.preventDefault();return}
  if(c=='ArrowUp'||c=='KeyW')hSel(HOME.i-1);else if(c=='ArrowDown'||c=='KeyS')hSel(HOME.i+1);else if(c=='Enter'||c=='Space'){const b=hItems()[HOME.i];b&&b.click()}else if(c=='Escape'||c=='Backspace'){if(HOME.pane!='h-main')hGo('h-main')}else return;e.preventDefault()});
 hOpts();hTeams();hGo('h-main');buildStadium(stdPick());field(+$('t0').value,+$('t1').value);TD.t=TD.tt=.5;todApply(.5);
@@ -3479,6 +3555,7 @@ $('sd').onclick=()=>{try{if(AC.state=='running'){AC.suspend();$('sd').textConten
 // Test hook: index.html#dev=pc (offense) / #dev=pcd (defense) jumps straight to the play-call screen, for automated screenshots.
 {const m=location.hash.match(/std=(\d)/);if(m){$('std').value=m[1];buildStadium(+m[1]);hOpts();if(/view/.test(location.hash))$('mn').classList.remove('on')}}
 if(/dev=match/.test(location.hash))hGo('h-match');
+{const m=location.hash.match(/dev=roster(\d)?/);if(m){RS.tab=+(m[1]||0);hGo('h-roster')}}
 if(/dev=ball/.test(location.hash)){window.BD=1;$('mn').classList.remove('on');const t0=performance.now();setInterval(()=>{const t=(performance.now()-t0)/1000;ball.position.set(0,1,0);ball.rotation.set(-.35,.9+t*.3,0);cam.position.set(.55,1.25,.75);cam.lookAt(0,1,0);S=S||null},16);cam.fov=30;cam.updateProjectionMatrix()}
 {const m=location.hash.match(/dev=sim(\d)?/);if(m){const fast=/fast/.test(location.hash);AUTO=1;$('dif').value=m[1]||2;$('ql').value=5;setTimeout(()=>{$('go').click();const ob=bn;bn=(t,c)=>{console.log('SIM q'+S.q+' '+Math.round(S.cl)+' pos'+S.pos+' '+(L&&L.off?L.off.n+' vs '+(L.def&&L.def.n):'')+' | '+t+' | '+S.sc.join('-'));ob(t,c)};
  const of=fin;fin=(k,yd)=>{if(!L.end)console.log('PLAY '+JSON.stringify({k,ty:L.ret?'ret':L.k=='p'&&!L.sc?'p':L.k=='p'?'scr':'r',g:L.ret?Math.round(yd-S.yd):Math.round(yd-S.yd),pos:S.pos,o:L.off&&L.off.n,cy:L.cy,dn:S.dn,tg:S.fd-S.yd,sc:S.sc.join('-')}));of(k,yd)};
