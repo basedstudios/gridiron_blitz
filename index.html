@@ -406,11 +406,40 @@ function helmetPatch(sd){const n=6,pos=[],uv=[],k=1.02;
  for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const az=-.1+(c/n-.5)*.72,el=.2+(r/n-.5)*.6;
   pos.push(sd*.30*k*Math.cos(el)*Math.cos(az),.26+.31*k*Math.sin(el),-.03+.33*k*Math.cos(el)*Math.sin(az));uv.push(sd>0?1-c/n:c/n,r/n)}
  return gridGeo(pos,uv,n)}
-// Top/outer face of a shoulder pad (an ellipsoid tilted about z by -sd*.22), number reading with its top toward the neck.
-function shoulderPatch(sd,cx,cy,rx,ry,rz){const n=5,pos=[],uv=[],k=1.05,cs=Math.cos(-sd*.22),sn=Math.sin(-sd*.22);
- for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const a=.18+.62*(1-r/n),b=(c/n-.5)*.8,lx=sd*a*rx*k,ly=Math.sqrt(Math.max(0,1-a*a-b*b))*ry*k,lz=b*rz*k;
-  pos.push(cx+lx*cs-ly*sn,cy+lx*sn+ly*cs,lz);uv.push(sd>0?1-c/n:c/n,r/n)}
- return gridGeo(pos,uv,n)}
+/* ===== one-piece skinned body =====
+ The whole body is lofted tubes merged into ONE SkinnedMesh. The joint groups (torso, head, shoulders, elbows, hips, knees, feet)
+ are its bones, so all existing animation drives it, and each joint bends as a smooth skin instead of separate balls hiding gaps.
+ Ring: {y: position along the loft axis, rx, rz, xo, zo, c: colour or fn(angle)->colour, w: [[boneIndex,weight],...]}, ascending y.
+ axis 'y' = vertical tube; axis 'z' = horizontal tube (feet), where zo shifts the ring down. */
+const SPM=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.02});
+const HSM=HM.clone();HSM.side=T.DoubleSide;   // helmet shell is open at the face, so its inside must render
+const W2=(a,b,t)=>t<=0?[[a,1]]:t>=1?[[b,1]]:[[a,1-t],[b,t]];
+function skinBuilder(){const P=[],C=[],I=[],SI=[],SW=[],seams=[];
+ const put=(R,u,v,cx,cy,cz,axis,th)=>{if(axis==='y')P.push(cx+u,cy+R.y,cz+v);else P.push(cx+u,cy-v,cz+R.y);
+  _c.set(typeof R.c==='function'?R.c(th):R.c);C.push(_c.r,_c.g,_c.b);const bi=[0,0,0,0],bw=[0,0,0,0];R.w.forEach(([b,x],k)=>{bi[k]=b;bw[k]=x});SI.push(...bi);SW.push(...bw)};
+ const api={
+  loft(rings,seg,axis='y',cx=0,cy=0,cz=0){const base=P.length/3,n=rings.length,st=seg+1;
+   for(const R of rings)for(let s=0;s<=seg;s++){const th=s/seg*Math.PI*2;put(R,Math.cos(th)*R.rx+(R.xo||0),Math.sin(th)*R.rz+(R.zo||0),cx,cy,cz,axis,th)}
+   for(let r=0;r<n-1;r++)for(let s=0;s<seg;s++){const a=base+r*st+s,b=base+(r+1)*st+s;I.push(a,b,a+1,b,b+1,a+1)}
+   const cap=(ri,top)=>{const R=rings[ri],ci=P.length/3;put(R,R.xo||0,R.zo||0,cx,cy,cz,axis,0);
+    for(let s=0;s<seg;s++){const p=base+ri*st+s;if(top)I.push(p+1,p,ci);else I.push(p,p+1,ci)}};
+   cap(n-1,true);cap(0,false);seams.push([base,n,st]);return api},
+  mesh(parent,bones,root){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));
+   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(SW,4));g.setIndex(I);g.computeVertexNormals();
+   const nr=g.attributes.normal;seams.forEach(([base,n,st])=>{for(let r=0;r<n;r++){const i0=base+r*st,i1=i0+st-1,x=nr.getX(i0)+nr.getX(i1),y=nr.getY(i0)+nr.getY(i1),z=nr.getZ(i0)+nr.getZ(i1),l=Math.hypot(x,y,z)||1;nr.setXYZ(i0,x/l,y/l,z/l);nr.setXYZ(i1,x/l,y/l,z/l)}});
+   const m=new T.SkinnedMesh(g,SPM);m.castShadow=true;m.frustumCulled=false;parent.add(m);root.updateMatrixWorld(true);m.bind(new T.Skeleton(bones));return m}};
+ return api}
+/* Helmet shell: one ellipsoid surface (centre 0,.26,-.03, radii .30,.31,.33) with the face opening cut out, jaw flaps at the sides
+   and a centre stripe in the trim colour. */
+function helmetShell(jc,tc){const A=48,E=22,e0=-.8,e1=Math.PI/2,pos=[],col=[],idx=[],cA=new T.Color(jc),cT=new T.Color(tc);
+ for(let r=0;r<=E;r++){const e=e0+(e1-e0)*r/E;for(let c=0;c<=A;c++){const a=-Math.PI+2*Math.PI*c/A,x=.30*Math.cos(e)*Math.sin(a);
+  pos.push(x,.26+.31*Math.sin(e),-.03+.33*Math.cos(e)*Math.cos(a));const k=Math.abs(x)<.03&&e>-.1?cT:cA;col.push(k.r,k.g,k.b)}}
+ const bound=a=>{const q=Math.abs(a);return q<1.05?.3:q<2.3?-.8:-.5};   // face opening / jaw flaps / nape
+ for(let r=0;r<E;r++)for(let c=0;c<A;c++){const em=e0+(e1-e0)*(r+.5)/E,am=-Math.PI+2*Math.PI*(c+.5)/A;if(em<bound(am))continue;
+  const i00=r*(A+1)+c,i10=i00+A+1;idx.push(i00,i00+1,i10+1,i00,i10+1,i10)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
+ const nr=g.attributes.normal;for(let r=0;r<=E;r++){const i0=r*(A+1),i1=i0+A,x=nr.getX(i0)+nr.getX(i1),y=nr.getY(i0)+nr.getY(i1),z=nr.getZ(i0)+nr.getZ(i1),l=Math.hypot(x,y,z)||1;nr.setXYZ(i0,x/l,y/l,z/l);nr.setXYZ(i1,x/l,y/l,z/l)}
+ return g}
 function numPatch(w,h,rx,rz,zo,y,front){const seg=6,pos=[],uv=[],idx=[],sg=front?1:-1;
  for(let r=0;r<2;r++)for(let i=0;i<=seg;i++){const x=-w/2+w*i/seg,zz=zo+sg*(rz*Math.sqrt(Math.max(0,1-x*x/(rx*rx)))+.014);pos.push(x,y-h/2+r*h,zz);uv.push(front?i/seg:1-i/seg,r)}
  for(let i=0;i<seg;i++){const a=i,b=i+1,c=seg+2+i,d=seg+1+i;if(front)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c)}
@@ -432,66 +461,90 @@ function mkP(tm,i){
  const skin=skinTones[(i*3+(tm.c&3))%skinTones.length],jc=tm.c,tc=tm.s,WH=0xf1f4f8,TAPE=0xf4f5f0,DK=0x11161e;
  const lightPants=lum(tm.s)>.6,pc=lightPants?tm.s:new T.Color(tm.c).multiplyScalar(.82),ps=lightPants?tm.c:tm.s;
 
+ const hW=B.hipW,cW=B.chW,wst=B.waist,sW=B.shW,aw=B.armW,Pw=sW*.88+aw,gloveC=i%2===0?tc:jc,cleatC=i%2===0?0xf6f8fb:0x141a24;
+ /* skeleton, bind pose = standing with arms at the sides. Arms and head hang off the torso so they turn with the upper body. */
  const torso=new T.Group();torso.position.set(0,1.02,0);fallback.add(torso);
- const hW=B.hipW,cW=B.chW,wst=B.waist,sW=B.shW;
- const tb=bld().loft([
-  {y:-.20,rx:hW*.74,rz:hW*.60,zo:-.01,c:pc},
-  {y:-.12,rx:hW*.92,rz:hW*.72,zo:-.005,c:pc},
-  {y:-.04,rx:hW*.98,rz:hW*.76,c:pc},
-  {y:-.035,rx:hW*.975,rz:hW*.755,c:DK},
-  {y:.025,rx:hW*.95,rz:hW*.74,c:DK},
-  {y:.03,rx:hW*.95,rz:hW*.74,c:jc},
-  {y:.10,rx:wst*1.0,rz:wst*.74,c:jc},
-  {y:.20,rx:wst*.97,rz:wst*.72,zo:.004,c:jc},
-  {y:.32,rx:cW*.93,rz:cW*.74,zo:.01,c:jc},
-  {y:.46,rx:cW*1.04,rz:cW*.78,zo:.014,c:jc},
-  {y:.56,rx:cW*1.10,rz:cW*.80,zo:.016,c:jc},
-  {y:.63,rx:sW*.86,rz:cW*.79,zo:.01,c:jc},
-  {y:.69,rx:sW*.90,rz:cW*.76,zo:0,c:jc},
-  {y:.75,rx:sW*.68,rz:cW*.68,zo:-.006,c:jc},
-  {y:.81,rx:cW*.50,rz:cW*.48,c:jc},
-  {y:.84,rx:cW*.42,rz:cW*.40,c:tc}
+ const head=new T.Group();head.position.set(0,.88,.02);torso.add(head);   // neck pivot at y 1.90
+ const mkArmBones=side=>{const sh=new T.Group();sh.position.set(side*sW*.88,.74,0);torso.add(sh);   // shoulder at y 1.76
+  const el=new T.Group();el.position.set(0,-.38,0);sh.add(el);const hand=new T.Group();hand.position.set(0,-.34,.01);el.add(hand);
+  sh.userData.elbow=el;sh.userData.hand=hand;return sh};
+ const mkLegBones=side=>{const hip=new T.Group();hip.position.set(side*hW*.6,1.0,0);fallback.add(hip);
+  const knee=new T.Group();knee.position.set(0,-.42,0);hip.add(knee);const foot=new T.Group();foot.position.set(0,-.39,.02);knee.add(foot);
+  hip.userData.knee=knee;hip.userData.foot=foot;return hip};
+ const ar=[mkArmBones(-1),mkArmBones(1)],lg=[mkLegBones(-1),mkLegBones(1)];
+ // bone indices: 0 root, 1 torso, 2 head, 3/4 left shoulder/elbow, 5/6 right shoulder/elbow, 7/8/9 left hip/knee/foot, 10/11/12 right hip/knee/foot
+ const bones=[fallback,torso,head,ar[0],ar[0].userData.elbow,ar[1],ar[1].userData.elbow,lg[0],lg[0].userData.knee,lg[0].userData.foot,lg[1],lg[1].userData.knee,lg[1].userData.foot];
+ const sb=skinBuilder();
+ // Torso, one continuous surface: pelvis -> belt -> waist -> chest -> shoulder-pad yoke -> collar -> neck (model-space heights).
+ const tr=(y,rx,rz,c,w,zo=0)=>({y,rx,rz,c,w,zo});
+ sb.loft([
+  tr(.80,hW*.70,hW*.55,pc,[[0,1]],-.03),
+  tr(.88,hW*.92,hW*.72,pc,[[0,1]],-.04),
+  tr(.97,hW*.98,hW*.76,pc,[[0,1]],-.02),
+  tr(.985,hW*.975,hW*.755,DK,[[0,1]],-.015),
+  tr(1.045,hW*.95,hW*.74,DK,W2(0,1,.25),-.01),
+  tr(1.05,hW*.95,hW*.74,jc,W2(0,1,.3),-.01),
+  tr(1.12,wst,wst*.74,jc,W2(0,1,.6)),
+  tr(1.22,wst*.98,wst*.72,jc,W2(0,1,.9),.004),
+  tr(1.34,cW*.93,cW*.74,jc,[[1,1]],.01),
+  tr(1.48,cW*1.04,cW*.78,jc,[[1,1]],.014),
+  tr(1.58,cW*1.10,cW*.80,jc,[[1,1]],.016),
+  tr(1.65,Pw*.95,cW*.80,jc,[[1,1]],.01),
+  tr(1.72,Pw,cW*.78,jc,[[1,1]]),
+  tr(1.78,Pw*.92,cW*.72,jc,[[1,1]]),
+  tr(1.82,Pw*.62,cW*.56,jc,[[1,1]]),
+  tr(1.85,cW*.40,cW*.37,tc,[[1,1]]),
+  tr(1.87,.13,.125,skin,[[1,1]]),
+  tr(1.95,.12,.12,skin,W2(1,2,.5),.005),
+  tr(2.02,.11,.11,skin,[[2,1]],.01)
  ],28);
- for(const sd of [-1,1]){
-  tb.add(sphG,jc,sd*sW*.66,.72,0,sW*.34,cW*.27,cW*.62,0,0,-sd*.22);
-  tb.add(torG(1,.1,Math.PI),tc,sd*sW*.66,.72,0,cW*.66,cW*.29,.3,0,Math.PI/2,0);
-  tb.add(sphL,jc,sd*cW*.9,.1,0,.05,.14,wst*.6);
-  tb.add(sphG,pc,sd*hW*.42,-.1,-hW*.4,hW*.5,.15,hW*.42);   // glutes
+ for(const side of [-1,1]){
+  // Arm, one tube from inside the shoulder pad to the fingertips; skin weights blend across the elbow.
+  const S=side<0?3:5,E=S+1,fore=B.sleeve==='sleeve'?WH:skin;
+  const a=(y,k,c,w,zo=0,kz=.93)=>({y,rx:aw*k,rz:aw*k*kz,zo,c,w});
+  const rs=[a(.86,.42,gloveC,[[E,1]],.03,.6),a(.90,.70,gloveC,[[E,1]],.025,.62),a(.95,.82,gloveC,[[E,1]],.015,.64),a(.995,.74,gloveC,[[E,1]],.01,.8),
+   a(1.02,.68,TAPE,[[E,1]]),a(1.06,.70,TAPE,[[E,1]]),a(1.065,.72,fore,[[E,1]]),a(1.16,.80,fore,[[E,1]]),a(1.27,.92,fore,[[E,1]]),
+   a(1.34,.88,fore,W2(S,E,.8)),a(1.38,.84,skin,W2(S,E,.5)),a(1.42,.86,skin,W2(S,E,.2),-.006),
+   a(1.49,1.0,skin,[[S,1]],.008),a(1.56,1.07,skin,[[S,1]],.014),a(1.605,1.05,skin,[[S,1]],.01),
+   a(1.61,1.08,tc,[[S,1]],.008),a(1.635,1.085,tc,[[S,1]]),a(1.64,1.09,jc,[[S,1]]),a(1.72,1.1,jc,[[S,1]]),a(1.80,.9,jc,[[S,1]])];
+  if(B.sleeve==='band'||B.sleeve==='quarter')rs.push(a(1.205,.86,fore,[[E,1]]),a(1.21,.88,tc,[[E,1]]),a(1.25,.9,tc,[[E,1]]),a(1.255,.9,fore,[[E,1]]));
+  rs.sort((p,q)=>p.y-q.y);sb.loft(rs,14,'y',side*sW*.88,0,0);
+  // Leg, one tube from inside the pelvis to the ankle: pants with side stripe, knee pad, team sock, white sock, spat tape.
+  const H=side<0?7:10,K=H+1,F=H+2,th=B.thigh,cv=B.calf,hx=side*hW*.6;
+  const stripe=t=>Math.cos(t)*side>.95?ps:pc;
+  const l=(y,r,c,w,zo=0)=>({y,rx:r,rz:r*1.03,zo,c,w});
+  sb.loft([l(.14,cv*.66,TAPE,[[F,1]],.01),l(.18,cv*.70,TAPE,W2(K,F,.6)),l(.22,cv*.74,TAPE,W2(K,F,.3)),l(.235,cv*.78,WH,[[K,1]]),
+   l(.30,cv*.86,WH,[[K,1]],-.014),l(.305,cv*.87,jc,[[K,1]],-.015),l(.36,cv*.99,jc,[[K,1]],-.026),l(.42,cv*1.02,jc,[[K,1]],-.02),l(.445,cv*.995,jc,[[K,1]],-.006),
+   l(.45,cv,tc,[[K,1]]),l(.475,cv,tc,[[K,1]]),l(.48,cv*1.01,pc,[[K,1]]),
+   l(.54,cv*1.06,pc,W2(H,K,.8),.02),l(.58,cv*1.1,pc,W2(H,K,.5),.028),l(.62,th*.84,stripe,W2(H,K,.2),.02),
+   l(.68,th*.90,stripe,[[H,1]],.008),l(.76,th*1.02,stripe,[[H,1]],.014),l(.86,th*1.08,stripe,[[H,1]],.02),l(.96,th*1.05,stripe,[[H,1]],.012),
+   l(1.02,th,stripe,W2(H,0,.35)),l(1.10,th*.9,pc,W2(H,0,.7))],20,'y',hx,0,0);
+  // Cleat, a horizontal tube heel -> toe on the foot bone: dark sole underneath, trim-coloured toe.
+  const sole=t=>Math.sin(t)>.55?DK:cleatC,toe=t=>Math.sin(t)>.55?DK:tc;
+  const f=(z,wd,ht,yc,c=sole)=>({y:z,rx:wd,rz:ht,zo:-yc,c,w:[[F,1]]});
+  sb.loft([f(-.10,.055,.045,.095),f(-.08,.085,.08,.11),f(-.02,.10,.11,.125),f(.06,.108,.10,.115),f(.14,.115,.075,.09),f(.22,.108,.058,.075),f(.28,.085,.045,.065,toe),f(.32,.045,.028,.06,toe)],16,'z',hx,0,.02);
  }
- if(arch==='rb'||arch==='wr')tb.add(boxG,tc,0,-.01,-(hW*.76+.012),.17,.12,.03);   // back plate hanging below the pads
- tb.add(torG(cW*.44,.04,Math.PI*2),tc,0,.835,0,1,1,1,Math.PI/2,0,0);
- tb.mesh(torso);
+ sb.mesh(fallback,bones,g);
+
+ // Rigid details riding on the torso: chest/back numbers, shoulder ("TV") numbers, back plate, towel.
  const nm=numMat(tm,NUM[i]),nw=Math.min(.44,cW*.92),nh=nw*1.04;
- const fn=new T.Mesh(numPatch(nw,nh,cW*1.0,cW*.75,.009,.44,true),nm);torso.add(fn);
- const bn2=new T.Mesh(numPatch(nw*1.08,nh*1.08,cW*1.0,cW*.75,.009,.45,false),nm);torso.add(bn2);
- fn.geometry.translate(0,0,cW*.05+.006);   // chest plate now sits a little further forward
- for(const sd of [-1,1])torso.add(new T.Mesh(shoulderPatch(sd,sd*sW*.66,.72,sW*.34,cW*.27,cW*.62),nm));   // shoulder ("TV") numbers
+ const fn=new T.Mesh(numPatch(nw,nh,cW*1.0,cW*.75,.009,.44,true),nm);fn.geometry.translate(0,0,cW*.03+.002);torso.add(fn);
+ const bn2=new T.Mesh(numPatch(nw*1.08,nh*1.08,cW*1.0,cW*.75,.009,.45,false),nm);bn2.geometry.translate(0,0,-.008);torso.add(bn2);
+ {const x0=sW*.88,x1=Pw*.92,x2=Pw*.62,y1=1.78,y2=1.82,f=cl((x1-x0)/(x1-x2),0,1),y0=y1+f*(y2-y1),be=Math.PI/2-Math.atan2(y2-y1,x1-x2);
+  for(const sd of [-1,1]){const pg=new T.PlaneGeometry(.2,.2);pg.rotateY(sd*Math.PI/2);pg.rotateZ(sd*be);
+   pg.translate(sd*x0+sd*Math.cos(be)*.014,y0-1.02+Math.sin(be)*.014,0);torso.add(new T.Mesh(pg,nm))}}
+ if(arch==='rb'||arch==='wr')bld().add(boxG,tc,0,.52,.015-cW*.79-.012,.17,.12,.03).mesh(torso);
  let towel=null;
- if(B.towel){towel=new T.Group();towel.position.set(0,-.03,B.waist*.74);torso.add(towel);
+ if(B.towel){towel=new T.Group();towel.position.set(0,-.03,hW*.77);torso.add(towel);
   const t2=bld().add(boxG,WH,0,-.17,.008,.18,.34,.016).add(boxG,tc,0,-.32,.008,.184,.04,.02).mesh(towel);t2.castShadow=false}
 
- const head=new T.Group();head.position.set(0,1.90,.02);fallback.add(head);
- bld().add(cylG(.115,.135,.17,12),skin,0,.0,-.01)
-  .add(sphG,skin,0,.14,.15,.165,.135,.13)
-  .add(sphL,skin,0,.115,.285,.03,.04,.04)
-  .add(sphL,skin,-.168,.15,.08,.025,.04,.04).add(sphL,skin,.168,.15,.08,.025,.04,.04)
+ // Face: one smooth lofted head inside the helmet, plus eyes.
+ bld().loft([{y:0,rx:.09,rz:.08,zo:.1,c:skin},{y:.05,rx:.14,rz:.115,zo:.1,c:skin},{y:.14,rx:.165,rz:.135,zo:.12,c:skin},{y:.23,rx:.16,rz:.13,zo:.11,c:skin},{y:.30,rx:.1,rz:.085,zo:.09,c:skin}],16)
   .add(sphL,DK,-.068,.172,.262,.028,.012,.012).add(sphL,DK,.068,.172,.262,.028,.012,.012)
-  .add(sphL,tc,0,.055,.268,.05,.012,.014)
   .mesh(head);
+ // Helmet: single shell with face opening, facemask bars, chin cup, optional visor, bumpers, side logos.
  const cageC=i%3===0?WH:0x151b24,hb=bld();
- hb.add(sphG,jc,0,.26,-.03,.30,.31,.33)
-  .add(sphG,jc,0,.13,-.22,.21,.2,.19)
-  .add(sphG,jc,0,.06,-.02,.27,.18,.28)
-  .add(torG(.325,.013,Math.PI),tc,0,.26,-.03,1.02,.955,1,0,Math.PI/2,0)
-  .add(torG(.323,.006,Math.PI),DK,-.055,.26,-.03,1.02,.955,1,0,Math.PI/2,0)
-  .add(torG(.323,.006,Math.PI),DK,.055,.26,-.03,1.02,.955,1,0,Math.PI/2,0);
- for(const sd of [-1,1]){
-  hb.add(sphL,DK,sd*.286,.15,.03,.02,.07,.075)
-   .add(sphL,0x9aa4b0,sd*.282,.255,.14,.018,.022,.022)
-   .add(sphL,0x9aa4b0,sd*.27,.04,.18,.018,.022,.022)
-   .add(sphL,DK,sd*.2,-.03,.18,.05,.065,.05);
- }
- hb.add(sphL,DK,0,.545,.0,.045,.02,.06);
+ hb.raw(helmetShell(jc,tc),null);
  const mz=y=>.03+(.27-Math.max(0,.1-y)*.95),ys=arch==='line'?[.215,.16,.105,.05,-.01,-.07]:(arch==='rb'||arch==='te')?[.215,.14,.065,-.01,-.075]:[.215,.115,.015,-.075];
  const mx=y=>.27-Math.max(0,.1-y)*.95;
  for(const y of ys){let pv=null;for(let k=0;k<=8;k++){const th=(-62+k*15.5)*Math.PI/180,pt=[mx(y)*Math.sin(th),y,.03+mx(y)*Math.cos(th)];if(pv)hb.bar(pv,pt,.0105,cageC);pv=pt}}
@@ -500,52 +553,9 @@ function mkP(tm,i){
  for(const sd of [-1,1]){hb.bar([sd*.255,.215,.12],[sd*.275,.06,.07],.012,cageC);hb.bar([sd*mx(-.075)*.93,-.075,.03+mx(-.075)*.4],[sd*.2,-.03,.18],.011,cageC)}
  hb.add(sphL,cageC==WH?0xdfe6ee:0x2a3340,0,-.095,mz(-.075)+.012,.07,.028,.04);
  if(B.visor)hb.add(sphG,0x20405e,0,.185,.19,.255,.062,.14);
- hb.add(boxG,WH,0,.425,.262,.11,.03,.02,-.5,0,0).add(boxG,WH,0,.1,-.412,.13,.035,.02);   // front and rear bumpers
- hb.mesh(head,HM);
+ hb.add(boxG,WH,0,.425,.262,.11,.03,.02,-.5,0,0).add(boxG,WH,0,.1,-.412,.13,.035,.02);
+ hb.mesh(head,HSM);
  for(const sd of [-1,1])head.add(new T.Mesh(helmetPatch(sd),logoMat(tm)));
-
- const gloveC=i%2===0?tc:jc;
- const makeArm=side=>{const aw=B.armW,sh=new T.Group();sh.position.set(side*(B.shW*.88),1.76,0);fallback.add(sh);
-  const rg=(y,k,c,z=0)=>({y,rx:aw*k,rz:aw*k*.93,zo:z,c});
-  bld().add(sphG,jc,0,-.03,0,aw*1.14,aw*1.04,aw*1.14)
-   .loft([rg(-.40,.80,skin),rg(-.34,.86,skin,-.006),rg(-.27,1.0,skin,.008),rg(-.20,1.07,skin,.014),rg(-.155,1.05,skin,.01),rg(-.15,1.08,tc,.008),rg(-.125,1.085,tc,.006),rg(-.12,1.09,jc,.004),rg(-.06,1.1,jc),rg(-.02,1.05,jc)],14).mesh(sh);   // bicep / tricep swell
-  const el=new T.Group();el.position.set(0,-.38,0);sh.add(el);
-  const fore=B.sleeve==='sleeve'?WH:skin,eb=bld().add(sphG,skin,0,0,0,aw*.85,aw*.82,aw*.85);
-  const fr=[rg(-.35,.66,TAPE),rg(-.29,.69,TAPE),rg(-.285,.71,fore),rg(-.20,.80,fore),rg(-.10,.92,fore),rg(-.02,.88,fore),rg(.04,.82,fore)];
-  if(B.sleeve==='band'||B.sleeve==='quarter'){fr.splice(5,0,rg(-.04,.86,fore),rg(-.035,.9,tc),rg(.035,.9,tc),rg(.04,.86,fore));fr.pop();fr.pop()}
-  eb.loft(fr,12);
-  eb.add(cylG(aw*.74,aw*.72,.03,12),tc,0,-.315,0);
-  if(arch==='qb'&&side===-1)eb.add(boxG,WH,0,-.19,aw*.88,.07,.08,.026).add(boxG,DK,0,-.19,aw*.92,.075,.02,.012);
-  eb.add(sphG,gloveC,0,-.395,.012,aw*.80,aw*.62,aw*.50);
-  for(let f=0;f<4;f++){const fx=(-1.5+f)*aw*.36,fl=f===1||f===2?.075:.065;eb.add(cylG(.0165,.013,fl,6),gloveC,fx,-.465-fl*.05,.03,1,1,1,-.3,0,0)}
-  eb.add(cylG(.019,.015,.06,6),gloveC,-side*aw*.78,-.40,.035,1,1,1,.5,0,side*.55);
-  eb.mesh(el);
-  const hand=new T.Group();hand.position.set(0,-.34,.01);el.add(hand);
-  sh.userData.elbow=el;sh.userData.hand=hand;return sh};
- const ar=[makeArm(-1),makeArm(1)];
-
- const cleatC=i%2===0?0xf6f8fb:0x141a24;
- const makeLeg=side=>{const th=B.thigh,cv=B.calf,hip=new T.Group();hip.position.set(side*(B.hipW*.60),1.00,0);fallback.add(hip);
-  const tr=(y,k,c,z=0)=>({y,rx:th*k,rz:th*k*1.03,zo:z,c});
-  bld().loft([tr(-.46,.78,pc),tr(-.40,.80,pc,.004),tr(-.32,.92,pc,.012),tr(-.22,1.04,pc,.02),tr(-.12,1.08,pc,.014),tr(-.03,1.04,pc),tr(.02,.98,pc)],16)   // quad sweep
-   .add(boxG,ps,side*(th*1.0+.004),-.22,0,.024,.38,.07)
-   .add(sphL,pc,0,-.12,th*.95,th*.6,.12,.05)
-   .mesh(hip);
-  const knee=new T.Group();knee.position.set(0,-.42,0);hip.add(knee);
-  const cr=(y,k,c,z=0)=>({y,rx:cv*k,rz:cv*k*1.02,zo:z,c});
-  const kb=bld().add(sphG,pc,0,0,0,cv*1.06,cv*.95,cv*1.08)
-   .loft([cr(-.425,.70,TAPE),cr(-.35,.76,TAPE),cr(-.345,.78,WH),cr(-.28,.86,WH,-.014),cr(-.275,.87,jc,-.015),cr(-.22,.99,jc,-.026),cr(-.16,1.02,jc,-.02),cr(-.135,.995,jc,-.006),cr(-.13,1.0,tc),cr(-.105,1.0,tc),cr(-.1,1.01,pc),cr(-.04,1.05,pc),cr(.02,1.06,pc)],14)
-   .add(sphL,pc,0,-.02,cv*1.04,cv*.78,cv*.6,.04)   // knee pad
-   .add(sphG,cleatC,0,-.425,-.005,.095,.075,.1)
-   .add(sphG,cleatC,0,-.443,.125,.118,.058,.19)
-   .add(sphG,tc,0,-.452,.255,.112,.04,.075)
-   .add(sphG,DK,0,-.49,.115,.125,.018,.215)
-   .add(boxG,DK,0,-.397,.13,.1,.006,.1);
-  for(const sx of [-.082,.082])for(const sz of [-.04,.14,.27])kb.add(studG,DK,sx,-.52,sz,1,1,1,Math.PI,0,0);
-  kb.mesh(knee);
-  const foot=new T.Group();foot.position.set(0,-.39,.02);knee.add(foot);
-  hip.userData.knee=knee;hip.userData.foot=foot;return hip};
- const lg=[makeLeg(-1),makeLeg(1)];
 
  g.rotation.order='YXZ';g.scale.set(B.sx,B.sy,B.sz);sc.add(g);
  const shadow=new T.Mesh(SHG,new T.MeshBasicMaterial({map:shtex,transparent:true,opacity:.5,depthWrite:false,toneMapped:false}));
