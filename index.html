@@ -366,7 +366,27 @@ const panelMat=new T.MeshStandardMaterial({color:0x1a1d22,roughness:.6,metalness
 const ln=c=>{const m=new T.Mesh(BG,bm(c));m.scale.set(53.3,.05,.3);m.position.y=.06;sc.add(m);return m},los=ln(0x2b7bff),fdl=ln(0xffd400);
 const ring=new T.Mesh(new T.RingGeometry(.9,1.25,24),new T.MeshBasicMaterial({color:0xffffff,side:2,transparent:true,opacity:.85})),hl=new T.Mesh(new T.RingGeometry(.9,1.15,20),bm(0xffd400));
 [ring,hl].forEach(m=>{m.rotation.x=-Math.PI/2;m.position.y=.08;m.visible=false;m.material.side=2;sc.add(m)});
-const ball=new T.Mesh(new T.SphereGeometry(.22,16,12),std(0x7a3f12,.65));ball.scale.set(.7,.7,1.2);ball.castShadow=true;sc.add(ball);
+/* ===== the football =====
+ Prolate spheroid with pointed tips (long axis = local +z), pebble-grain leather with four panel seams and end stripes,
+ and raised 3D laces on the top seam. BR/BL = equatorial radius / half length, used by the loose-ball physics. */
+const BR=.15,BL=.26,ballR=y=>BR*Math.pow(Math.max(0,1-(y/BL)**2),.72);
+const ball=(()=>{const g=new T.Group();g.rotation.order='YXZ';
+ const pts=[];for(let j=0;j<=28;j++){const y=-BL+2*BL*j/28;pts.push(new T.Vector2(Math.max(.004,ballR(y)),y))}
+ const geo=new T.LatheGeometry(pts,28);geo.rotateX(Math.PI/2);
+ const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');
+ x.fillStyle='#6a3412';x.fillRect(0,0,512,256);
+ for(let i=0;i<9000;i++){const l=R()<.5;x.fillStyle=l?'rgba(150,80,40,.35)':'rgba(30,10,2,.35)';x.fillRect(R()*512,R()*256,1.6,1.6)}  // pebble grain
+ const gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'rgba(0,0,0,.35)');gr.addColorStop(.2,'rgba(0,0,0,0)');gr.addColorStop(.8,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.35)');x.fillStyle=gr;x.fillRect(0,0,512,256);
+ x.fillStyle='rgba(20,6,0,.85)';[0,128,256,384,511].forEach(u=>x.fillRect(u-2,0,4,256));                                   // panel seams
+ x.fillStyle='#efe9dc';[[44,14],[198,14]].forEach(([v,h])=>{x.fillRect(0,v,512,h)});                                        // stripes
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ const body=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,roughness:.62,metalness:0,bumpMap:tex,bumpScale:.004}));body.castShadow=true;g.add(body);
+ // laces: a raised spine along the top seam with eight cross stitches that follow the curve
+ const lm=new T.MeshStandardMaterial({color:0xe9e2d2,roughness:.8}),sg=new T.BoxGeometry(.052,.01,.013);
+ const sp=[];for(let k=0;k<=10;k++){const z=-.105+k*.021;sp.push(new T.Vector3(0,ballR(z)+.004,z))}
+ g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sp),20,.005,5),lm));
+ for(let k=0;k<8;k++){const z=-.084+k*.024,s=new T.Mesh(sg,lm),dr=(ballR(z+.002)-ballR(z-.002))/.004;s.position.set(0,ballR(z)+.005,z);s.rotation.x=-Math.atan(dr);g.add(s)}
+ sc.add(g);return g})();
 
 /* ===== broadcast look: time of day, weather, turf deformation, jersey wear ===== */
 const TOWER_I=.9;  // per-tower spotlight intensity at full night (decay 0, so no distance falloff)
@@ -983,8 +1003,8 @@ function celUpd(dt){const c=L.cel;if(!c)return;const p=c.p;
  if(!c.on){if(p.fl>0||p.tk)return;c.on=1;c.t=0}
  c.t+=dt;
  if(L.h===p&&!L.loose){
-  if(c.type==='spike'){if(c.t>.75){L.loose={vx:0,vy:-11,vz:0};snd('h')}}
-  else if(c.t>.25)L.loose={vx:(R()-.5)*3,vy:3.5,vz:(R()-.5)*3}}   // flip the ball away
+  if(c.type==='spike'){if(c.t>.75){ball.rotation.set(-1.2,ball.rotation.y,0);looseStart((R()-.5)*1.5,-13,(R()-.5)*1.5);snd('h')}}
+  else if(c.t>.25)looseStart((R()-.5)*3,3.5,(R()-.5)*3)}   // flip the ball away
  if(c.type==='leap'&&p.jp<=0&&((c.t>.35&&c.t<.5)||(c.t>1.3&&c.t<1.45)))p.jp=.62;
  c.mates.forEach((q,k)=>{if(q.fl>0||q.tk)return;const a=k*2.1+.6,tx=p.p.x+Math.sin(a)*2,tz=p.p.z+Math.cos(a)*2;go(q,tx,tz,q.spd*.8,dt);q.celRun=1;
   if(H(q.p.x-p.p.x,q.p.z-p.p.z)<3.2&&q.jp<=0&&R()<dt*.9)q.jp=.62})}
@@ -1018,7 +1038,9 @@ function kickT(dt){
   if(seq.t>=seq.impact){L.kickSequence=null;launchKick(seq.q)}
   return;
  }
- if(L.fly){L.fly.t+=dt;if(L.fly.t>=L.fly.T)L.fly.done();return}
+ if(L.fly){const f=L.fly;f.t+=dt;kickRun(dt);if(f.cb&&f.t>=f.cb.t){const c=f.cb;f.cb=null;c.fn()}if(L.fly===f&&f.t>=f.T)f.done();return}
+ if(L.loose&&L.loose.mode=='punt'){kickRun(dt);return puntRoll(dt)}
+ if(L.end)return;
  if(S.pos==0&&!AUTO){const m=.5+.5*Math.sin(L.t*3.2);$('mt').firstChild.style.left=`calc(${m*100}% - 3px)`;if(JP.Space)kickGo(1-Math.abs(m-.5)*2)}else if(L.t>1)kickGo(cl(.55+R()*.4+AIfor(S.pos==1).kick,.2,1))
 }
 function kickGo(q){
@@ -1032,25 +1054,85 @@ function kickGo(q){
  if(L.k==='u'){seq.ballStart=(L.kickHoldPos||V(kicker.p.x,1.42,kicker.p.z)).clone();seq.ballEnd=V(spot.x,.3,spot.z)}
  L.kickSequence=seq;
 }
+/* ===== kicking physics =====
+ Every kick is integrated as a projectile: gravity, quadratic air drag (a tumbling ball drags more than a spiral)
+ and the crosswind S.wd. The whole path is simulated at the moment of impact, so returners can run under it, then
+ played back. Field goals are judged where the ball actually crosses the goal line (bar 3.2 yd high, uprights at
+ ±3.1), and can carom off an upright. The make/miss odds still come from the meter, distance and wind. */
+const KG=13,kv=(yaw,ang,s)=>V(Math.sin(yaw)*Math.cos(ang)*s,Math.sin(ang)*s,Math.cos(yaw)*Math.cos(ang)*s),WIND=()=>(S.wd||0)*.05;
+function kickSim(p0,v0,drag,wind,gz){const p=p0.clone(),v=v0.clone(),dt=1/120,path=[p.clone()];let t=0,cross=null;
+ while(t<9){const s=v.length(),z0=p.z;v.x+=(wind-drag*s*v.x)*dt;v.y+=(-KG-drag*s*v.y)*dt;v.z-=drag*s*v.z*dt;p.addScaledVector(v,dt);t+=dt;
+  if(p.y<=.3&&v.y<0)p.y=.3;path.push(p.clone());
+  if(gz!=null&&!cross&&(z0-gz)*(p.z-gz)<=0)cross={x:p.x,y:p.y,t,i:path.length-1,v:v.clone()};
+  if(p.y<=.3&&v.y<0)break}
+ return{path,T:t,dt,cross,end:p,v}}
+function kickSpeed(p0,yaw,ang,dist,drag){let lo=6,hi=60;for(let i=0;i<16;i++){const m=(lo+hi)/2,r=kickSim(p0,kv(yaw,ang,m),drag,0);if(H(r.end.x-p0.x,r.end.z-p0.z)<dist)lo=m;else hi=m}return(lo+hi)/2}
 function launchKick(q){
- const D=L.D,spot=L.kickSpot||V(L.kicker?.p.x||0,.3,L.kicker?.p.z||L.lz),a=V(spot.x,.3,spot.z);ball.position.copy(a);let b,dist;
- if(L.k=='f'||L.k=='xp'){dist=100-S.yd+17;const ok=R()<cl(.62*q+.48-(dist-20)*.0105-Math.abs(S.wd)*.004,.04,.98);b=V((ok?(R()-.5)*2:(R()<.5?-1:1)*(3.8+R()*2))+S.wd*.12,6,D*60.5);L.fly={a,b,T:1.1+dist/60,t:0,H:12,done:()=>kdone(L.k=='xp'?'xp':'fg',ok)}}
- else if(L.k=='ko'){dist=48+22*q+R()*6;const bx=cl((R()-.5)*18+S.wd*.25,-22,22),bz=D*(Math.min(S.yd+dist,108)-50);b=V(bx,.5,bz);L.fly={a,b,T:2.7,t:0,H:18,done:()=>kdone('ko',{dist,bx,bz})}}
- else{dist=36+20*q+R()*6;const bx=cl((R()-.5)*16+S.wd*.2,-22,22),bz=D*(Math.min(S.yd+dist,108)-50);b=V(bx,.5,bz);L.fly={a,b,T:2.4,t:0,H:16,done:()=>kdone('u',{dist,bx,bz})}}
- snd('h')
+ const D=L.D,spot=L.kickSpot||V(L.kicker?.p.x||0,.3,L.kicker?.p.z||L.lz),a=V(spot.x,.3,spot.z);ball.position.copy(a);let f;
+ if(L.k=='f'||L.k=='xp'){
+  const gz=D*60,dG=Math.abs(gz-a.z),dist=100-S.yd+17,kind=L.k=='xp'?'xp':'fg';
+  const ok=R()<cl(.62*q+.48-(dist-20)*.0105-Math.abs(S.wd)*.004,.04,.98),side=R()<.5?-1:1;
+  const mode=ok?(R()<.06?'doinkIn':'good'):(dist>=42&&R()<.35?'short':R()<.15?'doinkOut':'wide');
+  const xt=mode=='good'?(R()-.5)*3.2:mode=='doinkIn'?side*2.97:mode=='doinkOut'?side*3.2:mode=='wide'?side*(3.8+R()*2.2):(R()-.5)*3;
+  const ang=.5+R()*.1,drag=.007,s=kickSpeed(a,D>0?0:Math.PI,ang,mode=='short'?dG*(.84+R()*.1):dG+12+q*10,drag);
+  let yaw=Math.atan2(xt-a.x,D*dG),r;
+  for(let i=0;i<3;i++){r=kickSim(a,kv(yaw,ang,s),drag,WIND(),gz);const cx=r.cross?r.cross.x:r.end.x;yaw+=D*(xt-cx)/dG}
+  let good=!!(r.cross&&r.cross.y>3.25&&Math.abs(r.cross.x)<3.02),doink=0;
+  if((mode=='doinkIn'||mode=='doinkOut')&&r.cross&&r.cross.y>3.25){const c=r.cross,vv=c.v.clone();doink=1;
+   if(mode=='doinkIn'){vv.x=-side*(2+R()*2);vv.z*=.55;good=true}else{vv.x=side*(1+R()*2);vv.z*=-.3;vv.y*=.5;good=false}
+   const r2=kickSim(r.path[c.i],vv,drag,WIND());r.path=r.path.slice(0,c.i+1).concat(r2.path.slice(1));r.T=c.t+r2.T}
+  const tRes=r.cross&&r.cross.y>.5?r.cross.t+.08:r.T;
+  f={path:r.path,dt:r.dt,T:r.T,t:0,a,b:r.end,kind:'tumble',rs:14+q*5,yaw};
+  f.cb={t:tRes,fn:()=>{L.tail=f;kdone(kind,good,{doink,short:mode=='short'&&!good,side:r.cross?Math.sign(r.cross.x):side})}};
+  f.done=()=>{if(f.cb){const c=f.cb;f.cb=null;c.fn()}};
+ }else{
+  const ko=L.k=='ko',dist=ko?44+21*q+R()*6:36+20*q+R()*6,bx=cl((R()-.5)*(ko?18:16),-21,21);
+  // a good punt is a spiral that turns over; a shank tumbles end over end and dies in the wind
+  const spiral=!ko&&q>.45,ang=ko?.7+R()*.08:.85+R()*.1,drag=ko?.0055:spiral?.005:.009;
+  const yaw=Math.atan2(bx-a.x,D*dist),s=kickSpeed(a,yaw,ang,dist,drag),r=kickSim(a,kv(yaw,ang,s),drag,WIND());
+  f={path:r.path,dt:r.dt,T:r.T,t:0,a,b:r.end,land:r.end,lv:r.v,kind:spiral?'spiral':'tumble',rs:ko?13:9,yaw};
+  f.done=()=>kickLand(ko?'ko':'u',f);
+  if(!ko&&!spiral&&q<.25)bn('SHANKED!');
+ }
+ L.fly=f;snd('h')
 }
-function kdone(k,v){const o=S.pos,e=1-o;let ban;L.fly=null;
-if(k=='xp'){L.end=1;ban=v?'EXTRA POINT IS GOOD!':'EXTRA POINT NO GOOD!';if(v){S.sc[o]+=1;snd('c')}ck();S.stNext='ko';return after(ban,1)}
-if(k=='fg'){L.end=1;if(v){S.sc[o]+=3;ban='FIELD GOAL IS GOOD!';snd('c');ck();S.stNext='ko'}else{ban='NO GOOD';S.pos=e;S.yd=cl(107-S.yd,20,80);S.dn=1;fd()}return after(ban,1)}
-const n=S.yd+v.dist;
-if(n>=100){L.end=1;ban=(k=='ko'?'KICKOFF':'PUNT')+' TOUCHBACK';S.pos=e;S.yd=k=='ko'?25:20;S.dn=1;fd();return after(ban,1)}
-const newYd=cl(Math.round(100-n),1,99),newD=e?-1:1;
-S.pos=e;S.yd=newYd;S.dn=1;fd();
-const retTeam=S.T[e],covTeam=S.T[o];
-L.D=newD;L.lz=newD*(newYd-50);L.O=retTeam;L.E=covTeam;L.k='r';L.ret=1;L.t=0;L.ps=0;L.sc=0;L.end=0;L.bk=[];
-const retP=retTeam[1];retP.p.set(v.bx,0,v.bz);L.h=retP;
-bn((k=='ko'?'KICK RETURN!':'PUNT RETURN!')+' · '+newYd+' YD LINE');
-S.ph='live';hud();}
+function kickBallUpd(f){const n=f.path.length,i=Math.min(n-2,Math.max(0,Math.floor(f.t/f.dt))),u=cl(f.t/f.dt-i,0,1),p0=f.path[i],p1=f.path[i+1];
+ ball.position.lerpVectors(p0,p1,u);
+ const vx=p1.x-p0.x,vy=p1.y-p0.y,vz=p1.z-p0.z;
+ if(f.kind=='spiral')ball.rotation.set(-Math.atan2(vy,Math.max(1e-5,H(vx,vz)))+Math.sin(f.t*6)*.07,Math.atan2(vx,vz),f.t*26);
+ else ball.rotation.set(-1.4-f.t*f.rs,f.yaw,0)}       // end over end
+/* During the kick: the nearest returner settles under the ball, his teammates set a wall, the coverage team runs down. */
+function kickRun(dt){const f=L.fly,tg=f&&f.land?f.land:L.loose?ball.position:null;if(!tg)return;const D=L.D;
+ if(!L.rp){let b=null,bd=1e9;L.E.forEach(p=>{const d=H(p.p.x-tg.x,p.p.z-tg.z);if(d<bd){bd=d;b=p}});L.rp=b;L.rpGo=R()<.35}
+ const r=L.rp;
+ if(f)go(r,tg.x,tg.z,r.spd*(H(r.p.x-tg.x,r.p.z-tg.z)>1.5?1:.2),dt);
+ else if(L.rpGo)go(r,tg.x,tg.z,r.spd,dt);else go(r,r.p.x,r.p.z,0,dt);
+ L.O.forEach((p,i)=>{if(p.kickAnim||p.fl>0||(p===L.kicker&&L.t<1.4))return;go(p,cl(tg.x+((i%5)-2)*3.5,-25,25),tg.z-D*(3+(i%3)*2.5),p.spd*.92,dt)});
+ L.E.forEach((p,i)=>{if(p===r||p.fl>0)return;go(p,cl(tg.x+((i%5)-2)*4.5,-25,25),tg.z-D*(9+(i%2)*4),p.spd*.85,dt)})}
+function kickLand(k,f){const o=S.pos,e=1-o,p=f.land,n=ydOf({p});L.fly=null;
+ if(Math.abs(p.x)>26.65){L.end=1;S.pos=e;S.yd=k=='ko'?40:cl(100-n,1,99);S.dn=1;fd();return after(k=='ko'?'KICKOFF OUT OF BOUNDS · BALL AT THE 40':'PUNT OUT OF BOUNDS',1)}
+ if(n>=100){L.end=1;S.pos=e;S.yd=k=='ko'?25:20;S.dn=1;fd();return after((k=='ko'?'KICKOFF':'PUNT')+' TOUCHBACK',1)}
+ const r=L.rp;
+ if(k=='ko'||(r&&H(r.p.x-p.x,r.p.z-p.z)<3.5)){r.p.set(p.x,0,p.z);return startReturn(k,r,n)}
+ // nobody under it: the punt hits the turf and takes a football bounce
+ ball.position.copy(p);looseStart(f.lv.x*.55,f.lv.y,f.lv.z*.55,'punt');bn('PUNT BOUNCES')}
+function puntRoll(dt){const l=L.loose,b=ball.position,sp=H(l.v.x,l.v.z),n=ydOf({p:b}),e=1-S.pos;l.pt=(l.pt||0)+dt;
+ const dead=lab=>{l.mode='dead';L.end=1;S.pos=e;S.yd=cl(100-n,1,99);S.dn=1;fd();after(lab+' · '+S.yd+' YD LINE',1)};
+ if(n>=100){l.mode='dead';L.end=1;S.pos=e;S.yd=20;S.dn=1;fd();return after('PUNT TOUCHBACK',1)}
+ if(Math.abs(b.x)>26.65)return dead('PUNT ROLLS OUT OF BOUNDS');
+ const r=L.rp;if(L.rpGo&&H(r.p.x-b.x,r.p.z-b.z)<1&&b.y<.7&&sp<7){L.loose=null;return startReturn('u',r,n)}
+ if(l.t>.5&&L.O.some(p=>p.fl<=0&&H(p.p.x-b.x,p.p.z-b.z)<1&&sp<5))return dead('PUNT DOWNED');
+ if(l.rest>.4||l.pt>6)return dead('PUNT ROLLS DEAD')}
+function startReturn(k,retP,n){const e=1-S.pos,newYd=cl(Math.round(100-n),1,99),newD=e?-1:1;
+ S.pos=e;S.yd=newYd;S.dn=1;fd();
+ L.D=newD;L.lz=newD*(newYd-50);L.O=S.T[e];L.E=S.T[1-e];L.k='r';L.ret=1;L.t=0;L.ps=0;L.sc=0;L.end=0;L.bk=[];L.loose=null;L.h=retP;
+ bn((k=='ko'?'KICK RETURN!':'PUNT RETURN!')+' · '+newYd+' YD LINE');
+ S.ph='live';hud()}
+function kdone(k,good,x){const o=S.pos,e=1-o;let ban;L.fly=null;L.end=1;x=x||{};
+ const why=x.short?'SHORT':x.side*L.D>0?'WIDE LEFT':'WIDE RIGHT',tag=x.doink?'DOINK! · ':'';
+ if(k=='xp'){ban=tag+(good?'EXTRA POINT IS GOOD!':'EXTRA POINT NO GOOD · '+why);if(good){S.sc[o]+=1;snd('c')}ck();S.stNext='ko';return after(ban,1)}
+ if(good){S.sc[o]+=3;ban=tag+'FIELD GOAL IS GOOD!';snd('c');ck();S.stNext='ko'}else{ban=tag+'NO GOOD · '+why;S.pos=e;S.yd=cl(107-S.yd,20,80);S.dn=1;fd()}
+ return after(ban,1)}
 
 /* passing with Madden-style windup & release */
 function queueThrow(Q,targetPt,ft,arcH,tg,bl){
@@ -1065,7 +1147,10 @@ function releaseThrow(Q){
  Q.throwQueue=null;
  const ry=Q.o.rotation.y,rx=Math.cos(ry),rz=-Math.sin(ry);
  const handPos=V(Q.p.x+Math.sin(ry)*.45+rx*.32,2.28+Q.p.y,Q.p.z+Math.cos(ry)*.45+rz*.32);
- L.fly={a:handPos,b:q.targetPt,T:q.ft,t:0,H:q.arcH,tg:q.tg,bl:q.bl};
+ // Spiral quality: accurate passers throw tight spirals; pressure or a weak arm adds wobble (and a touch more drag).
+ const pres=L.E.some(e=>e.fl<=0&&H(e.p.x-Q.p.x,e.p.z-Q.p.z)<3),wob=cl((1-Q.acc)*.55+(pres?.22:0)+(R()<.06?.35:0)+R()*.05,.02,.6);
+ L.fly={a:handPos,b:q.targetPt,T:q.ft,t:0,H:q.arcH,tg:q.tg,bl:q.bl,wob,dr:.18+wob*.6,sp:0,ph:R()*6};
+ if(wob>.45&&S.pos==0)bn('WOUNDED DUCK');
  L.h=null;snd('h');
 }
 function toss(r,bl,ld){
@@ -1087,10 +1172,14 @@ function tossAim(point){
  const end=V(cl(tx+(R()-.5)*error*2,-24.8,24.8),1.3,cl(tz+(R()-.5)*error*2,-55,55));
  queueThrow(Q,end,flight,cl(2.2+d*.12,2.4,8.7),target,false);
 }
+/* Pass flight position at time fraction u. Horizontal progress decays slightly with air drag (f.dr; a wobbling ball
+ slows more), vertical follows the arc. Endpoints and flight time are unchanged, so catch timing stays the same. */
+const _fp=V(0,0,0);
+function flyPt(f,u,o=_fp){const k=f.dr||0,h=k>1e-3?(1-Math.exp(-k*3*u))/(1-Math.exp(-k*3)):u;
+ return o.set(f.a.x+(f.b.x-f.a.x)*h,f.a.y+(f.b.y-f.a.y)*u+4*f.H*u*(1-u),f.a.z+(f.b.z-f.a.z)*h)}
 function passSwat(){
  const f=L.fly;if(!f)return false;
- const u=cl(f.t/f.T,0,1),x=f.a.x+(f.b.x-f.a.x)*u,z=f.a.z+(f.b.z-f.a.z)*u;
- const y=f.a.y+(f.b.y-f.a.y)*u+4*f.H*u*(1-u);
+ const u=cl(f.t/f.T,0,1),fp=flyPt(f,u),x=fp.x,z=fp.z,y=fp.y;
  for(const d of L.E){
   if(d.fl>0)continue;
   const near=H(d.p.x-x,d.p.z-z);
@@ -1346,8 +1435,7 @@ function tackle(d,h,yd){
  const braced=h.tr>0||(nearDefCount(h)<3.2);
  const fumChance=(.014+Math.max(0,effectiveImpact-5)*.0055+(bigHit?.016:0)-(braced?.012:0))*(h===Q?0:1);
  if(fumChance>0&&R()<fumChance){
-  L.loose={vx:kx*.55+(R()-.5)*3.6,vy:3.4+R()*2.2,vz:kz*.55+(R()-.5)*3.6};
-  fin('fum',yd);
+  fumbleGo(h,kx,kz);
  }else if(fumChance>0&&R()<fumChance*.6){
   bn('BALL STRIPPED · RECOVERED');
   fin('tkl',yd);
@@ -1357,6 +1445,33 @@ function tackle(d,h,yd){
  }
 }
 
+/* ===== live fumbles =====
+ The ball squirts out of the carrier's arm and bounces with the loose-ball physics. Everyone on the field goes for it;
+ players near the ball dive on it. Whoever secures it first gets it: offense keeps the ball (at the spot), defense
+ takes over, or scores if it is recovered in the offense's end zone. A ball out of bounds goes back to the offense. */
+function fumbleGo(h,kx,kz){const o=h.o.rotation.y;L.h=null;L.fum={t:0,from:h,ct:0};
+ ball.position.set(h.p.x+Math.sin(o)*.4,1.15,h.p.z+Math.cos(o)*.4);
+ looseStart(kx*.6+(R()-.5)*4,3+R()*2.5,kz*.6+(R()-.5)*4,'live');
+ L.bk.forEach(q=>blkEnd(q,'x'));S.A.forEach(p=>{p.bl=0;p.pu=null});bn('FUMBLE!');snd('c')}
+function fumUpd(dt,ix,iz,spr,u){const F=L.fum,l=L.loose,b=ball.position,bs=H(l.v.x,l.v.z),me=u?L.O:L.E;F.t+=dt;
+ // the user controls whoever on his team is closest to the ball
+ F.ct-=dt;if(F.ct<=0&&!AUTO){F.ct=.4;let bd=1e9;me.forEach(p=>{const d=H(p.p.x-b.x,p.p.z-b.z);if(p.fl<=0&&d<bd){bd=d;L.ctl=p}})}
+ S.A.forEach(p=>{if(p.fl>0)return;const d=H(p.p.x-b.x,p.p.z-b.z);
+  if(p===L.ctl&&!AUTO){drive(p,ix,iz,p.spd*(spr?1.18:1),dt);if(JP.Space&&p.jp<=0&&p.dv<=0){BF.Space=0;p.dv=.45;const m=d||1;p.v.x+=(b.x-p.p.x)/m*6;p.v.z+=(b.z-p.p.z)/m*6}return}
+  const lead=Math.min(.6,d/Math.max(4,p.spd));go(p,b.x+l.v.x*lead,b.z+l.v.z*lead,p.spd*1.05,dt);
+  if(d<2.3&&d>.8&&b.y<.8&&p.dv<=0&&R()<dt*3){p.dv=.45;p.v.x+=(b.x-p.p.x)/d*5;p.v.z+=(b.z-p.p.z)/d*5}});
+ const yd=ydOf({p:b});
+ if(Math.abs(b.x)>26.65){L.loose=null;L.fum=null;L.tag='FUMBLE OUT OF BOUNDS';return fin('oob',cl(yd,1,99))}
+ if(F.t>7){L.loose=null;L.fum=null;return fin('tkl',cl(yd,1,99))}
+ if(b.y>.85)return;
+ let best=null,bd=9;S.A.forEach(p=>{if(p.fl>0&&!(p.dv>0))return;const d=H(p.p.x-b.x,p.p.z-b.z);if(d<(p.dv>0?1.5:.95)&&d<bd){bd=d;best=p}});
+ if(!best||R()>dt*12/(1+bs*.5))return;
+ // recovered: he falls on it
+ const off=L.O.includes(best),m=bd||1;startTk(best,'c',(b.x-best.p.x)/m,(b.z-best.p.z)/m,{delay:0,fd:.35,lift:.05});best.fl=1.4;
+ L.loose=null;L.fum=null;L.h=best;
+ if(off){L.tag='FUMBLE · '+TM[S.tm[S.pos]].a+' RECOVERS';return fin('tkl',yd)}
+ if(yd<=0){const e=1-S.pos;L.end=1;S.st[S.pos].to++;S.pos=e;S.sc[e]+=6;S.st[e].td++;S.stNext='xp';celStart(best,'leap');snd('c');return after('FUMBLE RECOVERED IN THE END ZONE · TOUCHDOWN!',1)}
+ L.tag=TM[S.tm[1-S.pos]].a+' RECOVERS';celStart(best,'flex');fin('fum',cl(yd,1,99))}
 function nearDefCount(h){
  if(!L||!L.E)return 0;
  let c=0;
@@ -1392,6 +1507,7 @@ if(L.ps){L.pst+=dt;O.slice(6).forEach(p=>p.bl=1);if(L.k=='r'||L.k=='p')E.slice(0
 if(L.sn>0)L.sn-=dt;
 if(L.end)return;
 L.t+=dt;S.cl=Math.max(0,S.cl-dt*2);
+if(L.fum&&L.loose)return fumUpd(dt,ix,iz,spr,u);
 
 if(L.k=='r'&&L.h===Q&&L.t>=off.hd){
  L.h=RB;
@@ -1766,31 +1882,56 @@ function anim(dt){
  });
 }
 
+/* ===== loose-ball physics =====
+ Rigid prolate spheroid: gravity, tumbling spin, and a ground contact whose height depends on orientation. Landing
+ on the nose gives a high, random hop; landing on the belly a low skid. Once it stops bouncing it lays on its side,
+ rolls across its long axis (sliding along it costs more friction) and curls as it rolls, like a real football. */
+const _lq=new T.Quaternion(),_la=V(0,0,0),_lh=V(0,0,0),_lc=V(0,0,0);
+function looseStart(vx,vy,vz,mode){L.loose={v:V(vx,vy,vz),w:V((R()-.5)*26,(R()-.5)*8,(R()-.5)*26),mode:mode||'dead',t:0,b:0,rest:0}}
+function loosePhys(dt){const l=L.loose,p=ball.position,v=l.v;l.t+=dt;
+ v.y-=22*dt;p.addScaledVector(v,dt);
+ const wm=l.w.length();if(wm>1e-4){_lq.setFromAxisAngle(_la.copy(l.w).multiplyScalar(1/wm),wm*dt);ball.quaternion.premultiply(_lq)}
+ _la.set(0,0,1).applyQuaternion(ball.quaternion);
+ const s=Math.abs(_la.y),low=Math.sqrt(BR*BR*(1-s*s)+BL*BL*s*s);
+ if(Math.abs(p.x)>30)p.x=Math.sign(p.x)*30;if(Math.abs(p.z)>64)p.z=Math.sign(p.z)*64;
+ if(p.y>low)return;
+ p.y=low;
+ if(v.y<-1.6){const vin=-v.y,keep=.64-s*.22,kick=s*vin*.5,a=R()*6.283;
+  v.y=vin*(.26+s*.34)*(.75+R()*.5);
+  v.x=v.x*keep+Math.cos(a)*kick;v.z=v.z*keep+Math.sin(a)*kick;
+  const sp=7+vin*2.6;l.w.set((R()-.5)*sp,(R()-.5)*sp*.6,(R()-.5)*sp);l.b++;
+  if(vin>5)snd('b');return}
+ v.y=0;
+ _lh.set(_la.x,0,_la.z);if(_lh.lengthSq()<1e-6)_lh.set(1,0,0);_lh.normalize();
+ _lc.copy(_la).cross(_lh);const sn=_lc.length();
+ if(sn>1e-4){_lq.setFromAxisAngle(_lc.multiplyScalar(1/sn),Math.min(Math.asin(Math.min(1,sn)),dt*7));ball.quaternion.premultiply(_lq)}
+ const al=v.x*_lh.x+v.z*_lh.z,px=v.x-_lh.x*al,pz=v.z-_lh.z*al,fa=Math.exp(-dt*4.5),fp=Math.exp(-dt*1.7);
+ v.x=px*fp+_lh.x*al*fa;v.z=pz*fp+_lh.z*al*fa;
+ const ps=H(px,pz);l.w.set(pz/BR,(px*_lh.z-pz*_lh.x)>0?ps*.35:-ps*.35,-px/BR);
+ if(H(v.x,v.z)<.06){v.x=v.z=0;l.w.set(0,0,0);l.rest+=dt}else l.rest=0}
 function ballUpd(dt){
  const f=L.fly;
- if(L.loose){
-  const l=L.loose;l.vy-=22*dt;ball.position.x+=l.vx*dt;ball.position.y+=l.vy*dt;ball.position.z+=l.vz*dt;
-  if(ball.position.y<.22){ball.position.y=.22;l.vy=Math.abs(l.vy)>2?-l.vy*.45:0;l.vx*=.7;l.vz*=.7}
-  ball.rotation.x+=l.vy*dt*.5;ball.rotation.z+=.2;
+ if(L.loose){loosePhys(dt);
+ }else if(L.tail){const t=L.tail;t.t=Math.min(t.T,t.t+dt);kickBallUpd(t);
+ }else if(f&&f.path){kickBallUpd(f);
  }else if(f){
-  const u=Math.min(1,f.t/f.T);
-  const dx=f.b.x-f.a.x,dz=f.b.z-f.a.z,dy=f.b.y-f.a.y;
-  const x=f.a.x+dx*u,z=f.a.z+dz*u,y=f.a.y+dy*u+4*f.H*u*(1-u);
-  ball.position.set(x,y,z);
-  const vy=dy+4*f.H*(1-2*u),horiz=Math.max(.01,H(dx,dz));
-  const pitch=-Math.atan2(vy,horiz);
-  const yaw=Math.atan2(dx,dz);
-  ball.rotation.order='YXZ';
-  ball.rotation.y=yaw;
-  ball.rotation.x=pitch;
-  ball.rotation.z+=dt*(f.bl?28:20);
+  // Spiral: the nose follows the velocity (tips down after the apex), the ball spins about its long axis,
+  // and an imperfect throw precesses (wobbles) around its flight path.
+  const u=Math.min(1,f.t/f.T),p0=flyPt(f,u).clone(),p1=flyPt(f,Math.min(1,u+.01),V(0,0,0));
+  ball.position.copy(p0);
+  let vx=p1.x-p0.x,vy=p1.y-p0.y,vz=p1.z-p0.z;if(u>=.99){vx=f.b.x-f.a.x;vz=f.b.z-f.a.z;vy=-4*f.H*.01}
+  const pitch=-Math.atan2(vy,Math.max(1e-4,H(vx,vz))),yaw=Math.atan2(vx,vz);
+  f.sp+=dt*(f.bl?34:27)*(1-f.wob*.5);f.ph+=dt*(5+f.wob*4);
+  const w=f.wob*(f.wob>.4?1.1:.5);
+  ball.rotation.set(pitch+Math.sin(f.ph)*w,yaw+Math.cos(f.ph)*w,f.sp);
  }else if(S.ph==='kick'&&L.k==='u'&&L.kickSequence){
   const seq=L.kickSequence,u=cl(seq.t/seq.impact,0,1),e=u*u*(3-2*u);
   ball.position.lerpVectors(seq.ballStart,seq.ballEnd,e);ball.rotation.set(-.35+e*.5,0,.12);
  }else if(S.ph==='kick'&&L.k==='u'&&L.kickHoldPos){
   ball.position.copy(L.kickHoldPos);ball.rotation.set(-.28,0,.08);
  }else if(S.ph==='kick'&&L.kickSpot){
-  ball.position.copy(L.kickSpot);ball.rotation.set(0,0,0);
+  // On the tee / under the holder's finger: stood up on its tip, laces toward the goal.
+  ball.position.copy(L.kickSpot);ball.position.y=.27;ball.rotation.set(-1.4,L.D>0?Math.PI:0,0);
  }else if(L.ps||S.ph==='pc'){
   // Ball sits under the center's snapping hand.
   const C=L.O&&L.O[8];
@@ -1824,10 +1965,10 @@ function ballUpd(dt){
   }
  }
  ring.visible=!!(f&&f.tg);if(f&&f.tg)ring.position.set(f.b.x,.08,f.b.z);
- const c=S.ph=='live'&&!L.end?(S.pos==1?L.ctl:L.h):null;hl.visible=!!c;if(c)hl.position.set(c.p.x,.09,c.p.z);
+ const c=S.ph=='live'&&!L.end?((S.pos==1||L.fum)?L.ctl:L.h):null;hl.visible=!!c;if(c)hl.position.set(c.p.x,.09,c.p.z);
 }
 const camF=V(0,0,0),_cp=V(0,0,0),_lp=V(0,0,0),_lz=V(0,0,0);let camFov=52;
-function camUpd(dt){const hi=L.fly&&S.ph=='live'?1:0,D=L.D||1,hv=L.h&&!L.fly?L.h.v:null,f=L.h?L.h.p:L.fly?ball.position:_lz.set(0,0,L.lz);
+function camUpd(dt){const kf=!!((L.fly&&L.fly.path)||L.tail),hi=(L.fly&&S.ph=='live')||kf?1:0,D=L.D||1,hv=L.h&&!L.fly?L.h.v:null,f=(kf||L.loose)?ball.position:L.h?L.h.p:L.fly?ball.position:_lz.set(0,0,L.lz);
  const ks=1-Math.exp(-dt*7);camF.x+=(f.x+(hv?hv.x*.4:0)-camF.x)*ks;camF.z+=(f.z+(hv?hv.z*.5:0)-camF.z)*ks;
  const k=1-Math.exp(-dt*3.6);
  _cp.set(camF.x*.55,9+hi*6,camF.z-D*(16+hi*7));cam.position.lerp(_cp,k);
@@ -1879,7 +2020,7 @@ function pf(d){pfE+=(d-pfE)*.04;pfC+=d;pfCool-=d;if(pfC<1.2)return;pfC=0;if(pfCo
  if(pfE>.0195&&PR>.75){PRfail=PR;PR=Math.max(.75,+(PR-.2).toFixed(2));rz();pfCool=4}
  else if(pfE<.0175){const cap=PRfail?Math.min(PRfail-.1,1.5):Math.min(PRM,1.5);if(PR<cap){PR=Math.min(cap,+(PR+.1).toFixed(2));rz();pfCool=10}}}
 let last=performance.now();
-function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000);last=n;pf(dt);if(S&&S.T&&!S.paused&&S.ph!='over')update(dt);if(!S||!S.T){const t=n/1000*.06+.6;cam.position.set(Math.sin(t)*24,16+Math.sin(t*.7)*3,Math.cos(t)*46);cam.lookAt(0,2,0)}SHK*=Math.exp(-dt*5);const sx=SHK>.01?(R()-.5)*SHK*.22:0,sy=SHK>.01?(R()-.5)*SHK*.15:0;cam.position.x+=sx;cam.position.y+=sy;if(BLOOM)comp.render();else ren.render(sc,cam);cam.position.x-=sx;cam.position.y-=sy}requestAnimationFrame(loop);
+function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000);last=n;pf(dt);if(S&&S.T&&!S.paused&&S.ph!='over')update(dt);if((!S||!S.T)&&!window.BD){const t=n/1000*.06+.6;cam.position.set(Math.sin(t)*24,16+Math.sin(t*.7)*3,Math.cos(t)*46);cam.lookAt(0,2,0)}SHK*=Math.exp(-dt*5);const sx=SHK>.01?(R()-.5)*SHK*.22:0,sy=SHK>.01?(R()-.5)*SHK*.15:0;cam.position.x+=sx;cam.position.y+=sy;if(BLOOM)comp.render();else ren.render(sc,cam);cam.position.x-=sx;cam.position.y-=sy}requestAnimationFrame(loop);
 
 /* input & menu */
 const pz=v=>{S.paused=v;$('ps').classList.toggle('on',v)};
@@ -1991,7 +2132,8 @@ $('pb').onclick=()=>{if(S&&S.T&&S.ph!='over')pz(!S.paused)};
 $('sd').onclick=()=>{try{if(AC.state=='running'){AC.suspend();$('sd').textContent='🔇'}else{AC.resume();$('sd').textContent='🔊'}}catch(e){}};
 // Test hook: index.html#dev=pc (offense) / #dev=pcd (defense) jumps straight to the play-call screen, for automated screenshots.
 if(/dev=match/.test(location.hash))hGo('h-match');
-{const m=location.hash.match(/dev=sim(\d)?/);if(m){const fast=/fast/.test(location.hash);AUTO=1;$('dif').value=m[1]||2;$('ql').value=5;setTimeout(()=>{$('go').click();const ob=bn;bn=(t,c)=>{if(!fast)console.log('SIM q'+S.q+' '+Math.round(S.cl)+' pos'+S.pos+' '+(L&&L.off?L.off.n+' vs '+(L.def&&L.def.n):'')+' | '+t+' | '+S.sc.join('-'));ob(t,c)};
+if(/dev=ball/.test(location.hash)){window.BD=1;$('mn').classList.remove('on');const t0=performance.now();setInterval(()=>{const t=(performance.now()-t0)/1000;ball.position.set(0,1,0);ball.rotation.set(-.35,.9+t*.3,0);cam.position.set(.55,1.25,.75);cam.lookAt(0,1,0);S=S||null},16);cam.fov=30;cam.updateProjectionMatrix()}
+{const m=location.hash.match(/dev=sim(\d)?/);if(m){const fast=/fast/.test(location.hash);AUTO=1;$('dif').value=m[1]||2;$('ql').value=5;setTimeout(()=>{$('go').click();const ob=bn;bn=(t,c)=>{console.log('SIM q'+S.q+' '+Math.round(S.cl)+' pos'+S.pos+' '+(L&&L.off?L.off.n+' vs '+(L.def&&L.def.n):'')+' | '+t+' | '+S.sc.join('-'));ob(t,c)};
  const of=fin;fin=(k,yd)=>{if(!L.end)console.log('PLAY '+JSON.stringify({k,ty:L.ret?'ret':L.k=='p'&&!L.sc?'p':L.k=='p'?'scr':'r',g:L.ret?Math.round(yd-S.yd):Math.round(yd-S.yd),pos:S.pos,o:L.off&&L.off.n,cy:L.cy,dn:S.dn,tg:S.fd-S.yd,sc:S.sc.join('-')}));of(k,yd)};
  if(fast){BLOOM=0;sc.visible=false;S.paused=1;const iv=setInterval(()=>{for(let i=0;i<300&&S.ph!='over';i++){update(1/30);if(S.ph=='pc')pick(S.pos?aiDef(.75):aiOff(.75))}if(S.ph=='over'){clearInterval(iv);console.log('FINAL '+S.sc.join('-')+' '+JSON.stringify(S.st))}},0)}
  else setInterval(()=>{if(S.ph=='pc')pick(S.pos?aiDef():aiOff())},200)},600)}}
