@@ -723,6 +723,7 @@ else{if(k=='inc'||k=='deflect'){S.dn++;ban=k=='deflect'?'PASS KNOCKED DOWN!':'IN
 else{ys(yd-S.yd);if(k=='sack'){st.sk++;ban='SACKED!'}if(k=='oob')stop=1;const gn=yd-S.yd;ban=(ban?ban+' ':'')+(gn>=0?'+':'')+gn+' YDS';
 if(yd>=S.fd){S.yd=yd;S.dn=1;fd();ban='FIRST DOWN · '+ban}else{S.yd=yd;S.dn++}}
 if(S.dn>4){S.pos=e;S.yd=100-S.yd;S.dn=1;fd();ban='TURNOVER ON DOWNS'}}
+if(L.tag){ban=L.tag+' · '+ban;L.tag=null}
 after(ban,stop)}
 function adv(){if(S.over)return endGame();
 if(S.stNext=='xp'){S.stNext=null;return startKick('xp',85)}
@@ -828,10 +829,21 @@ function passSwat(){
  }
  return false;
 }
+/* Target receiver reacts just before the ball arrives: dives for a ball out of reach, or leaps to high-point a lob / contested ball. */
+function catchPrep(r,f){const left=f.T-f.t,d=H(f.b.x-r.p.x,f.b.z-r.p.z);
+ if(f.cp||left>.42||r.fl>0)return;
+ const contested=L.E.some(e=>e.fl<=0&&H(e.p.x-f.b.x,e.p.z-f.b.z)<2.6);
+ if(d>1.7&&d<3.4&&left<.32){f.cp='dive';r.dv=.45;const m=d||1;r.v.x+=(f.b.x-r.p.x)/m*7;r.v.z+=(f.b.z-r.p.z)/m*7}
+ else if(d<1.7&&(contested||f.H>4.5)&&!f.bl&&r.jp<=0){f.cp='high';r.jp=.62}}
 function land(){const f=L.fly,b=f.b;let best=null,bs=.5;
-[...L.O.slice(1,6),...L.E].forEach(p=>{const d=H(p.p.x-b.x,p.p.z-b.z);if(d>2.7||p.fl>0)return;const of=L.O.includes(p);let s=p.cat*(1.15-d/2.7*.75)+R()*.4+(p.jp>0?.3:0)+(p===f.tg?.15:0);s*=of?(f.bl?1:.94):(f.bl?.78:.88);if(s>bs){bs=s;best=p}});
+[...L.O.slice(1,6),...L.E].forEach(p=>{const d=H(p.p.x-b.x,p.p.z-b.z);if(d>2.7||p.fl>0)return;const of=L.O.includes(p);let s=p.cat*(1.15-d/2.7*.75)+R()*.4+(p.jp>0?.3:0)+(p.dv>0?.2:0)+(p===f.tg?.15:0);s*=of?(f.bl?1:.94):(f.bl?.78:.88);if(s>bs){bs=s;best=p}});
 L.fly=null;if(!best||Math.abs(b.x)>26.6)return fin('inc',S.yd);
-if(L.O.includes(best)){L.h=best;best.v.multiplyScalar(.65)}else if(best.jp>0&&R()<.5)fin('inc',S.yd);else fin('int',ydOf({p:{z:b.z}}))}
+if(L.O.includes(best)){L.h=best;best.v.multiplyScalar(.65);
+ if(best.dv>0){// Diving grab: he goes to the turf with it and the play is over.
+  const ry=best.o.rotation.y;startTk(best,'c',Math.sin(ry),Math.cos(ry),{delay:.1,fd:.4,lift:.1});best.fl=1.4;
+  const yd=ydOf(best);if(yd>=100)return fin('td',100);L.tag='DIVING CATCH!';return fin('tkl',yd)}
+ if(f.cp==='high'&&best.jp>0)bn('HIGH-POINT CATCH!');
+ else if(best===f.tg&&f.H>4.5&&((b.x-f.a.x)*best.v.x+(b.z-f.a.z)*best.v.z)>0&&H(best.v.x,best.v.z)>2)bn('OVER-THE-SHOULDER GRAB!')}else if(best.jp>0&&R()<.5)fin('inc',S.yd);else fin('int',ydOf({p:{z:b.z}}))}
 function carry(h,dt){const D=L.D;let sx=0,nr=99;
 L.E.forEach(d=>{if(d.fl>0)return;const dx=h.p.x-d.p.x,dz=h.p.z-d.p.z,q=dx*dx+dz*dz;if((d.p.z-h.p.z)*D>-1.5&&q<90){sx+=dx/(q+.6);nr=Math.min(nr,Math.sqrt(q))}});
 go(h,h.p.x+sx*16+(Math.abs(h.p.x)>19?-Math.sign(h.p.x)*5:0),h.p.z+D*12,h.spd*(nr>6?1.18:1),dt);if(nr<2.4&&h.jk<=0&&!h.spin&&h.mcd<=0&&R()<1-Math.pow(.95,dt*60)){if(R()<.3)spinGo(h,0,0);else{h.jk=.4;h.v.x+=(sx>=0?1:-1)*6}}}
@@ -1078,7 +1090,7 @@ if(Q.throwWindup>0){
 }
 let h=L.h;const fy=L.fly;
 RI.forEach((s,k)=>{const r=O[s];if(r.fl>0||r===h||r.bk)return;
-if(fy&&fy.tg===r){go(r,fy.b.x,fy.b.z,r.spd*1.08,dt);return}
+if(fy&&fy.tg===r){go(r,fy.b.x,fy.b.z,r.spd*1.08,dt);catchPrep(r,fy);return}
 if(pass){const w=r.rt[r.ri];if(w){go(r,w.x,w.z,r.spd,dt);if(H(w.x-r.p.x,w.z-r.p.z)<1)r.ri++}else go(r,r.p.x,r.p.z,0,dt)}
 else if(s==1){
  go(r,off.ln*.45,lz-D*(off.hd<.5?1.6:2.3),r.spd*.85,dt);
@@ -1171,6 +1183,8 @@ function anim(dt){
   const carrying=!!(livePlay&&L.h===p&&!fy);
   const isQBInPocket=!!(livePlay&&L.k==='p'&&p===L.O[0]&&L.h===p&&!fy&&!L.sc&&L.t>=0);
   const catchingTarget=!!(livePlay&&fy&&fy.tg===p&&fy.t/fy.T>.52);
+  // Deep ball dropping in over the receiver's shoulder while he runs away from the throw.
+  const overShoulder=catchingTarget&&fy.H>4.5&&((fy.b.x-fy.a.x)*p.v.x+(fy.b.z-fy.a.z)*p.v.z)>0&&H(p.v.x,p.v.z)>3;
   const trucking=p.tr>0;
   const diving=p.dv>0;
   const blocking=p.bl>0;
@@ -1321,8 +1335,10 @@ function anim(dt){
     torsoTwist=-stride*.14*run;
    }
   }else if(catchingTarget){spc=1;
-   lArmX=-1.88;lArmZ=-.20;lElbX=-.28;
-   rArmX=-1.88;rArmZ=.20;rElbX=-.28;
+   if(jumping){lArmX=-2.85;lArmZ=-.12;lElbX=-.15;rArmX=-2.85;rArmZ=.12;rElbX=-.15}        // high-point: arms fully extended overhead
+   else if(diving){lArmX=-2.4;lArmZ=-.1;lElbX=-.1;rArmX=-2.4;rArmZ=.1;rElbX=-.1}          // layout dive: arms stretched past the head
+   else if(overShoulder){lArmX=-1.25;lArmZ=-.18;lElbX=-.9;rArmX=-1.25;rArmZ=.18;rElbX=-.9} // basket catch in stride
+   else{lArmX=-1.88;lArmZ=-.20;lElbX=-.28;rArmX=-1.88;rArmZ=.20;rElbX=-.28}
   }else if(p.lunge>0){spc=1;
    lArmX=-1.9;lArmZ=-.3;lElbX=-.2;rArmX=-1.9;rArmZ=.3;rElbX=-.2;
   }else if(p.swat>0||diving){spc=1;
@@ -1375,7 +1391,7 @@ function anim(dt){
     const lookPt=fy?ball.position:(L.h&&L.h!==p)?L.h.p:null;
     if(lookPt){
      const ang=Math.atan2(lookPt.x-p.p.x,lookPt.z-p.p.z)-p.o.rotation.y;
-     headYaw=cl(Math.atan2(Math.sin(ang),Math.cos(ang)),-.65,.65);
+     const hlim=overShoulder?1.5:.65;headYaw=cl(Math.atan2(Math.sin(ang),Math.cos(ang)),-hlim,hlim);
      if(fy&&ball.position.y>2.2)headPitch=-cl((ball.position.y-2.0)*.14,0,.45);
     }
    }
@@ -1397,7 +1413,7 @@ function anim(dt){
    p.shadow.material.opacity=.5/(1+Math.max(0,p.p.y)*.85);
    p.shadow.scale.set(1+p.p.y*.24,1+p.p.y*.24,1);
   }
-  if(diving&&p.dv-dt<=0&&!p.tk&&!(L&&L.end)){const ry=p.o.rotation.y;startTk(p,'t',Math.sin(ry),Math.cos(ry),{delay:0,fd:.32});p.fl=1.1}
+  if(diving&&p.dv-dt<=0&&!p.tk){const ry=p.o.rotation.y;startTk(p,'t',Math.sin(ry),Math.cos(ry),{delay:0,fd:.32});p.fl=1.1}
   p.jp=Math.max(0,p.jp-dt);p.tcd-=dt;p.jk-=dt;p.tr-=dt;p.dv-=dt;p.swat-=dt;
   p.snapA=Math.max(0,(p.snapA||0)-dt);p.mcd=(p.mcd||0)-dt;
   p.throwAnim=Math.max(0,p.throwAnim-dt);p.hitStagger=Math.max(0,p.hitStagger-dt);p.tackleLock=Math.max(0,p.tackleLock-dt);
