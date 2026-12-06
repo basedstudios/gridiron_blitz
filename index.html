@@ -47,7 +47,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-of
 <div class="ov" id="ps"><div class="pn"><h2>PAUSED · Controls</h2>
 <p><b>W A S D</b> move · <b>Shift</b> sprint (drains stamina) · <b>Space</b> snap the ball (before the play) · jump (with the ball) or jump to tackle / swat on defense; stop the kick meter · <b>E</b> truck / stiff-arm</p>
 <p><b>Ball-carrier moves:</b> <b>Q</b> juke (cuts toward the side you're steering, or away from the nearest defender) · <b>F</b> spin · <b>Space</b> hurdle (beats diving tacklers, but a standing tackler can take you down in the air)</p>
-<p><b>Broadcast look:</b> <b>B</b> cycles time of day (day / golden hour / night) · <b>G</b> toggles rain. Cleat prints, skid marks and jersey grime build up as the game goes on.</p>
+<p><b>Broadcast look:</b> <b>B</b> cycles time of day (day / golden hour / night) · <b>G</b> toggles rain · <b>V</b> toggles bloom (glow on the stadium lights; turn it off if the game runs slowly). Cleat prints, skid marks and jersey grime build up as the game goes on.</p>
 <p><b>Player model:</b> add an animated <code>player.glb</code> beside this HTML file to use your imported player; otherwise the built-in player is shown.</p>
 <p><b>Passing:</b> drag with the mouse or your finger toward the spot you want the ball to go, then release to throw. Longer, farther targets make deeper passes. The receiver will attack the target and defenders can intercept. You can also use <b>1–5</b> for quick receiver throws: tap = lob, hold = bullet.</p>
 <p><b>T</b> timeout (playcall) · <b>Esc</b> pause. On defense, move the highlighted defender into the passing lane and press Space to jump and bat the ball down. CPU defenders can also swat passes.</p><button id="rs">Resume</button></div></div>
@@ -65,6 +65,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const T=THREE,$=i=>document.getElementById(i),R=Math.random,H=Math.hypot,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),V=(x,y,z)=>new T.Vector3(x,y,z);
 const TM=[{n:'Harbor Sharks',a:'HAR',c:0x0b5cad,s:0xffffff,pa:1.12,ru:.92,de:1,k:'Air Raid'},{n:'Iron Wolves',a:'IRW',c:0x2a2f3a,s:0xff7a00,pa:.9,ru:1.14,de:1,k:'Ground & Pound'},{n:'Desert Hawks',a:'DSH',c:0xc1121f,s:0xffd166,pa:1.05,ru:1,de:1,k:'West Coast'},{n:'Summit Bears',a:'SUM',c:0x1b7f3b,s:0xf2f2f2,pa:.95,ru:.98,de:1.14,k:'4-3 Lockdown'}];
 const OP=[
@@ -198,7 +203,8 @@ let S,L,AC,bt,J={},JP={},passGesture=null;const BF={Space:0,KeyE:0,KeyQ:0,KeyF:0
 
 /* scene */
 let PR=Math.min(devicePixelRatio,1.25),PRfail=0,pfE=.0167,pfC=0,pfCool=3;const PRM=PR;let turfMat=null,WET=0,RAIN=0,SHK=0,dmDirty=0,dmAcc=0,RCV=1.5,HS=0;
-const ren=new T.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches,powerPreference:'high-performance'});
+const COARSE=matchMedia('(pointer:coarse)').matches;
+const ren=new T.WebGLRenderer({antialias:!COARSE,powerPreference:'high-performance'});
 ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;
 ren.outputColorSpace=T.SRGBColorSpace;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
 ren.sortObjects=true;ren.localClippingEnabled=true;
@@ -207,10 +213,17 @@ const sc=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.1,500),lk=V(0,0,0);
 sc.background=new T.Color(0x101b2b);sc.fog=new T.Fog(0x101b2b,95,220);
 const hemi=new T.HemisphereLight(0xdceaff,0x233b29,1.15);sc.add(hemi);
 const sun=new T.DirectionalLight(0xfff1d6,2.15);sun.position.set(-35,65,-30);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;sun.shadow.camera.near=1;sun.shadow.camera.far=220;sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00012;sun.shadow.normalBias=.028;sun.shadow.radius=2;sc.add(sun);
+sun.shadow.mapSize.setScalar(COARSE?1024:2048);sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;sun.shadow.camera.near=1;sun.shadow.camera.far=220;sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00012;sun.shadow.normalBias=.028;sun.shadow.radius=2;sc.add(sun);
 const sunBase=V(-35,65,-30),sunF=V(0,0,0);sc.add(sun.target);function sunPlace(){sun.position.copy(sunBase).add(sunF);sun.target.position.copy(sunF);sun.target.updateMatrixWorld()}
 const fillLight=new T.DirectionalLight(0x9fc9ff,.65);fillLight.position.set(35,28,45);sc.add(fillLight);
-function rz(){ren.setPixelRatio(PR);ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rz);rz();
+/* post-processing: bloom on bright sources (stadium light banks, sun glints). On by default on desktop; V toggles. */
+const comp=new EffectComposer(ren,new T.WebGLRenderTarget(innerWidth,innerHeight,{type:T.HalfFloatType,samples:COARSE?0:4}));
+comp.addPass(new RenderPass(sc,cam));
+const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.3,.4,2.4);comp.addPass(bloom);comp.addPass(new OutputPass());
+let BLOOM=!COARSE;
+/* image-based light so helmets and facemasks pick up reflections */
+{const pm=new T.PMREMGenerator(ren);sc.environment=pm.fromScene(new RoomEnvironment(),.04).texture;sc.environmentIntensity=.35;pm.dispose()}
+function rz(){ren.setPixelRatio(PR);ren.setSize(innerWidth,innerHeight);comp.setPixelRatio(PR);comp.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',rz);rz();
 const bm=c=>new T.MeshBasicMaterial({color:c}),lm=c=>new T.MeshStandardMaterial({color:c,roughness:.82}),BG=new T.BoxGeometry(1,1,1),SG=new T.SphereGeometry(.3,16,12);
 const std=(color,rough=.55,metal=0)=>new T.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const gr=new T.Mesh(new T.PlaneGeometry(400,400),std(0x1c3527,1));gr.rotation.x=-Math.PI/2;gr.position.y=-.08;gr.receiveShadow=true;sc.add(gr);
@@ -233,17 +246,32 @@ for(const side of [-1,1]){
  inst.instanceMatrix.needsUpdate=true;sc.add(inst);
 }
 [-60,60].forEach(z=>{const g=new T.Group(),y=std(0xffd21a,.28,.55),c=(r,h,x,yy)=>{const m=new T.Mesh(new T.CylinderGeometry(r,r,h,12),y);m.position.set(x,yy,0);g.add(m);return m};c(.2,3.2,0,1.6);c(.12,6.2,0,3.2).rotation.z=Math.PI/2;c(.1,8,-3.1,7.2);c(.1,8,3.1,7.2);g.position.z=z;sc.add(g)});
+/* light towers: four corner banks; their spotlights and glow ramp up from golden hour into primetime (see todApply) */
+const panelC=document.createElement('canvas');panelC.width=128;panelC.height=64;
+{const x=panelC.getContext('2d');x.fillStyle='#111';x.fillRect(0,0,128,64);for(let r=0;r<4;r++)for(let c=0;c<8;c++){const cx=8+c*16,cy=8+r*16,gd=x.createRadialGradient(cx,cy,1,cx,cy,7);gd.addColorStop(0,'#fff');gd.addColorStop(.6,'#fff3d6');gd.addColorStop(1,'#111');x.fillStyle=gd;x.fillRect(c*16,r*16,16,16)}}
+const panelTex=new T.CanvasTexture(panelC);panelTex.colorSpace=T.SRGBColorSpace;
+const panelMat=new T.MeshStandardMaterial({color:0x1a1d22,roughness:.6,metalness:.3,emissive:0xffffff,emissiveMap:panelTex,emissiveIntensity:.25});
+{const poleMat=std(0x5d6670,.5,.6);
+ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz],k)=>{const bx=sx*44,bz=sz*62;
+  const pole=new T.Mesh(new T.CylinderGeometry(.35,.6,36,10),poleMat);pole.position.set(bx,18,bz);sc.add(pole);
+  const head=new T.Mesh(new T.BoxGeometry(8,4,.6),panelMat);head.position.set(bx,37,bz);head.lookAt(0,0,0);sc.add(head);
+  const sl=new T.SpotLight(0xfff3dd,0,0,.62,.55,0);sl.position.set(bx,37,bz);sl.target.position.set(sx*6,0,sz*18);sc.add(sl,sl.target);
+  if(k===0){sl.userData.sh=1;sl.shadow.mapSize.setScalar(1024);sl.shadow.camera.near=20;sl.shadow.camera.far=170;sl.shadow.bias=-.0002;sl.shadow.normalBias=.03}
+  towers.push(sl)})}
+/* end-zone pylons at the goal lines and end lines */
+{const pyM=new T.MeshStandardMaterial({color:0xff6a00,emissive:0xff4a00,emissiveIntensity:.25,roughness:.5}),pyG=new T.BoxGeometry(.32,1.15,.32);
+ for(const x of [-26.8,26.8])for(const z of [-60,-50,50,60]){const m=new T.Mesh(pyG,pyM);m.position.set(x,.575,z);m.castShadow=true;sc.add(m)}}
 const ln=c=>{const m=new T.Mesh(BG,bm(c));m.scale.set(53.3,.05,.3);m.position.y=.06;sc.add(m);return m},los=ln(0x2b7bff),fdl=ln(0xffd400);
 const ring=new T.Mesh(new T.RingGeometry(.9,1.25,24),new T.MeshBasicMaterial({color:0xffffff,side:2,transparent:true,opacity:.85})),hl=new T.Mesh(new T.RingGeometry(.9,1.15,20),bm(0xffd400));
 [ring,hl].forEach(m=>{m.rotation.x=-Math.PI/2;m.position.y=.08;m.visible=false;m.material.side=2;sc.add(m)});
 const ball=new T.Mesh(new T.SphereGeometry(.22,16,12),std(0x7a3f12,.65));ball.scale.set(.7,.7,1.2);ball.castShadow=true;sc.add(ball);
 
 /* ===== broadcast look: time of day, weather, turf deformation, jersey wear ===== */
-const TOWER_I=260;
+const TOWER_I=.9;  // per-tower spotlight intensity at full night (decay 0, so no distance falloff)
 const TODK=[
- {sky:0x9cc3ee,hs:0xdbeaff,hg:0x4d6b49,hi:1.25,sc:0xfff4e2,si:2.7,sp:[-35,65,-30],fi:.55,fc:0xbad6ff,tw:0,ex:1.0,sh:0},
- {sky:0xd98a58,hs:0xffd0a0,hg:0x35402c,hi:.9,sc:0xff9b4a,si:2.5,sp:[-18,34,-70],fi:.3,fc:0xffc08a,tw:.55,ex:1.1,sh:.02},
- {sky:0x070d18,hs:0x8aa8e0,hg:0x1a2a1f,hi:.85,sc:0x7f9fe0,si:.75,sp:[-35,65,-30],fi:.4,fc:0x7f9fe0,tw:1,ex:1.22,sh:.045}];
+ {sky:0x9cc3ee,hs:0xdbeaff,hg:0x4d6b49,hi:1.25,sc:0xfff4e2,si:2.7,sp:[-35,65,-30],fi:.55,fc:0xbad6ff,tw:0,ex:1.0,sh:0,en:.35},
+ {sky:0xd98a58,hs:0xffd0a0,hg:0x35402c,hi:.9,sc:0xff9b4a,si:2.5,sp:[-18,34,-70],fi:.3,fc:0xffc08a,tw:.55,ex:1.1,sh:.02,en:.25},
+ {sky:0x070d18,hs:0x8aa8e0,hg:0x1a2a1f,hi:.85,sc:0x7f9fe0,si:.75,sp:[-35,65,-30],fi:.4,fc:0x7f9fe0,tw:1,ex:1.22,sh:.045,en:.12}];
 TODK.forEach(k=>{['sky','hs','hg','sc','fc'].forEach(n=>k[n]=new T.Color(k[n]));k.sp=V(...k.sp)});
 const TD={t:0,tt:0,auto:0},TC=new T.Color();
 function todApply(t){const a=TODK[t<.5?0:1],b=TODK[t<.5?1:2],u=t<.5?t*2:(t-.5)*2,m=(x,y)=>x+(y-x)*u;
@@ -252,6 +280,7 @@ function todApply(t){const a=TODK[t<.5?0:1],b=TODK[t<.5?1:2],u=t<.5?t*2:(t-.5)*2
  sun.color.copy(a.sc).lerp(b.sc,u);sun.intensity=m(a.si,b.si)*(1-.35*WET);sunBase.lerpVectors(a.sp,b.sp,u);sunPlace();
  fillLight.color.copy(a.fc).lerp(b.fc,u);fillLight.intensity=m(a.fi,b.fi);
  const tw=m(a.tw,b.tw);towers.forEach(l=>{l.intensity=tw*TOWER_I;const on=!!(tw>.15&&l.userData.sh);if(l.castShadow!==on)l.castShadow=on});
+ panelMat.emissiveIntensity=.25+tw*6;bloom.threshold=2.4-1.4*tw;bloom.strength=.22+.5*tw;sc.environmentIntensity=m(a.en,b.en);
  ren.toneMappingExposure=m(a.ex,b.ex)*(1-.08*WET);
  if(turfMat){turfMat.roughness=1-.38*WET;turfMat.color.setScalar(1-.22*WET)}}
 function setWeather(v){RAIN=v;WET=v;rain.visible=!!v;todApply(TD.t)}
@@ -304,12 +333,23 @@ g.fillStyle='#2f7437';g.fillRect(0,0,1024,2048);
 for(let i=0;i<24;i++){g.fillStyle=i%2?'rgba(13,48,20,.10)':'rgba(170,207,117,.055)';g.fillRect(0,i*85.33,1024,85.33)}
 for(let i=0;i<26000;i++){const xx=R()*1024,yy=R()*2048;g.strokeStyle=R()>.5?'rgba(151,190,105,.18)':'rgba(9,50,19,.17)';g.lineWidth=.45+R()*.45;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(R()-.5)*2,yy+1.5+R()*3);g.stroke()}
 const noise=g.getImageData(0,0,1024,2048),nd=noise.data;for(let i=0;i<nd.length;i+=4){const n=(R()-.5)*9;nd[i]=Math.max(0,Math.min(255,nd[i]+n));nd[i+1]=Math.max(0,Math.min(255,nd[i+1]+n));nd[i+2]=Math.max(0,Math.min(255,nd[i+2]+n))}g.putImageData(noise,0,0);
-g.fillStyle=hx(TM[b].c);g.fillRect(0,0,1024,170);g.fillStyle=hx(TM[a].c);g.fillRect(0,1878,1024,170);g.fillStyle='#f4f5e9';
+// End zones: team colour with diagonal pinstripes.
+[[0,b],[1878,a]].forEach(([y0,t])=>{g.fillStyle=hx(TM[t].c);g.fillRect(0,y0,1024,170);g.save();g.beginPath();g.rect(0,y0,1024,170);g.clip();
+ g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=16;for(let x=-200;x<1224;x+=46){g.beginPath();g.moveTo(x,y0);g.lineTo(x+170,y0+170);g.stroke()}g.restore()});
+g.fillStyle='#f4f5e9';
 for(let m=0;m<=20;m++){const y=(10+m*5)*k;g.fillRect(0,y-(m%20?1.5:3),1024,m%20?3:7)}
 for(let i=10;i<=110;i++)[286,738].forEach(x=>g.fillRect(x-9,i*k-1,18,3));
 g.font='bold 54px Arial';g.textAlign='center';
 for(let m=2;m<=18;m+=2){const n=String(m<=10?m*5:(20-m)*5),y=(10+m*5)*k;[120,904].forEach((x,j)=>{g.save();g.translate(x,y);g.rotate(j?-Math.PI/2:Math.PI/2);g.fillText(n,0,18);g.restore()})}
-g.font='bold 70px Arial';[[85,b],[1960,a]].forEach(([y,t])=>{g.fillStyle=hx(TM[t].s);g.fillText(TM[t].n.toUpperCase(),512,y+24)});
+// End-zone wordmarks with a dark outline.
+g.font='900 84px "Arial Black",Arial,sans-serif';g.lineJoin='round';
+[[85,b],[1960,a]].forEach(([y,t])=>{const s=TM[t].n.toUpperCase();g.lineWidth=10;g.strokeStyle='rgba(8,12,20,.85)';g.strokeText(s,512,y+30);g.fillStyle=hx(TM[t].s);g.fillText(s,512,y+30)});
+// Midfield logo for the home team.
+{const cx=512,cy=1024,t=TM[a];g.beginPath();g.arc(cx,cy,118,0,7);g.fillStyle='#f4f5e9';g.fill();g.beginPath();g.arc(cx,cy,108,0,7);g.fillStyle=hx(t.c);g.fill();
+ g.lineWidth=8;g.strokeStyle=hx(t.s);g.beginPath();g.arc(cx,cy,92,0,7);g.stroke();
+ g.font='900 70px "Arial Black",Arial,sans-serif';g.textBaseline='middle';g.lineWidth=8;g.strokeStyle='rgba(8,12,20,.85)';g.strokeText(t.a,cx,cy+4);g.fillStyle=hx(t.s);g.fillText(t.a,cx,cy+4);g.textBaseline='alphabetic'}
+// Sidelines and end lines.
+g.fillStyle='#f4f5e9';g.fillRect(0,0,11,2048);g.fillRect(1013,0,11,2048);g.fillRect(0,0,1024,8);g.fillRect(0,2040,1024,8);
 const tex=new T.CanvasTexture(c);tex.anisotropy=ren.capabilities.getMaxAnisotropy();tex.colorSpace=T.SRGBColorSpace;
 turfMat=new T.MeshStandardMaterial({map:tex,roughness:1});const m=new T.Mesh(new T.PlaneGeometry(53.3,120),turfMat);dmx.clearRect(0,0,DW,DH);dmTex.needsUpdate=true;todApply(TD.t);m.rotation.x=-Math.PI/2;m.receiveShadow=true;sc.add(m);
 }
@@ -1559,7 +1599,7 @@ function pf(d){pfE+=(d-pfE)*.04;pfC+=d;pfCool-=d;if(pfC<1.2)return;pfC=0;if(pfCo
  if(pfE>.0195&&PR>.75){PRfail=PR;PR=Math.max(.75,+(PR-.2).toFixed(2));rz();pfCool=4}
  else if(pfE<.0175){const cap=PRfail?Math.min(PRfail-.1,1.5):Math.min(PRM,1.5);if(PR<cap){PR=Math.min(cap,+(PR+.1).toFixed(2));rz();pfCool=10}}}
 let last=performance.now();
-function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000);last=n;pf(dt);if(S&&S.T&&!S.paused&&S.ph!='over')update(dt);SHK*=Math.exp(-dt*5);const sx=SHK>.01?(R()-.5)*SHK*.22:0,sy=SHK>.01?(R()-.5)*SHK*.15:0;cam.position.x+=sx;cam.position.y+=sy;ren.render(sc,cam);cam.position.x-=sx;cam.position.y-=sy}requestAnimationFrame(loop);
+function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1000);last=n;pf(dt);if(S&&S.T&&!S.paused&&S.ph!='over')update(dt);SHK*=Math.exp(-dt*5);const sx=SHK>.01?(R()-.5)*SHK*.22:0,sy=SHK>.01?(R()-.5)*SHK*.15:0;cam.position.x+=sx;cam.position.y+=sy;if(BLOOM)comp.render();else ren.render(sc,cam);cam.position.x-=sx;cam.position.y-=sy}requestAnimationFrame(loop);
 
 /* input & menu */
 const pz=v=>{S.paused=v;$('ps').classList.toggle('on',v)};
@@ -1570,7 +1610,8 @@ $('rs').onclick=()=>pz(false);
 $('tod').onchange=$('wx').onchange=()=>{TD.auto=0;TD.tt=TD.t=$('tod').value=='auto'?0:+$('tod').value;setWeather(+$('wx').value)};
 addEventListener('keydown',e=>{if(!S||!S.T||S.paused)return;
  if(e.code=='KeyB'){TD.auto=0;TD.tt=TD.tt<.25?.5:TD.tt<.75?1:0;bn(['1:00 PM · DAY GAME','4:25 PM · GOLDEN HOUR','8:20 PM · PRIMETIME'][TD.tt==0?0:TD.tt==.5?1:2])}
- if(e.code=='KeyG'){setWeather(RAIN?0:1);bn(RAIN?'RAIN MOVES IN':'SKIES CLEAR')}});
+ if(e.code=='KeyG'){setWeather(RAIN?0:1);bn(RAIN?'RAIN MOVES IN':'SKIES CLEAR')}
+ if(e.code=='KeyV'){BLOOM=!BLOOM;bn(BLOOM?'BLOOM ON':'BLOOM OFF')}});
 ['t0','t1'].forEach(id=>TM.forEach((t,i)=>$(id).add(new Option(t.n+' ('+t.k+')',i))));$('t1').value=1;
 $('go').onclick=()=>{TD.auto=$('tod').value=='auto'?1:0;TD.tt=TD.auto?0:+$('tod').value;TD.t=TD.tt;setWeather(+$('wx').value);dmx.clearRect(0,0,DW,DH);dmTex.needsUpdate=true;const a=+$('t0').value;let b=+$('t1').value;if(a==b)b=(a+1)%4;const q=+$('ql').value*60,pos=R()<.5?0:1;
 S={sc:[0,0],q:1,qlen:q,cl:q,pos,rec:pos,yd:25,dn:1,fd:35,to:[3,3],tm:[a,b],st:[0,1].map(()=>({py:0,ry:0,td:0,to:0,sk:0})),w:{},ot:0,over:0,paused:0,wd:Math.round((R()-.5)*16),ph:'',pk:25,at:0};
