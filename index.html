@@ -1224,8 +1224,12 @@ function anim(dt){
   if(L&&L.end&&!p.tk&&!p.celRun)p.v.multiplyScalar(Math.exp(-dt*6.3));
   p.celRun=0;
   if(p.tk)p.v.multiplyScalar(Math.exp(-dt*3.4));
-  p.animMove=(p.animMove??0)+(cl(sp/6.5,0,1)-(p.animMove??0))*(1-Math.exp(-dt*11));
-  p.ph+=sp*dt*2.15;
+  p.animMove=(p.animMove??0)+(cl(sp/6.5,0,1)-(p.animMove??0))*(1-Math.exp(-dt*7));
+  // Cadence rises gently with speed (~1.0 strides/s jogging -> ~1.6 at a sprint) and is itself smoothed,
+  // so the legs never blur or change tempo abruptly; the phase stops advancing when the player stands still.
+  {const cad=(1+.085*Math.min(sp,9))*Math.PI*2;p.cad=(p.cad??cad)+(cad-(p.cad??cad))*(1-Math.exp(-dt*5));p.ph+=p.cad*dt*cl(sp/.8,0,1)}
+  // Smoothed acceleration, used to lean into bursts and rock back when braking.
+  {const a=(sp-(p.lsp??sp))/Math.max(dt,1e-3);p.lsp=sp;p.accS=(p.accS||0)+(cl(a,-25,25)-(p.accS||0))*(1-Math.exp(-dt*5))}
   const phase=p.ph,move=p.animMove,run=move*move*(3-2*move),jointEase=1-Math.exp(-dt*20);
   const ka=p.kickAnim,kicking=!!ka;
   if(ka){
@@ -1286,10 +1290,14 @@ function anim(dt){
   updateGLBAnimation(p,dt,move,jumping,stumble,kicking);
 
   const pocketChop=isQBInPocket&&move<.15?Math.sin(L.t*15)*.14:0;
-  const stride=Math.sin(phase),counter=Math.sin(phase+Math.PI);
-  const hip0=1.18*stride*run+pocketChop,hip1=1.18*counter*run-pocketChop;
-  const knee0=Math.pow(Math.max(0,Math.cos(phase)),1.08)*1.32*run+(isQBInPocket?.18:0);
-  const knee1=Math.pow(Math.max(0,Math.cos(phase+Math.PI)),1.08)*1.32*run+(isQBInPocket?.18:0);
+  /* Running gait. For each leg, hip = sin(phase): positive = leg swung back. Phase 0 is mid-stance (foot planted, leg
+     sweeping back), pi/2 is toe-off, pi is mid-swing, 3pi/2 is full forward reach. Every curve is smooth: no max(0,..) kinks. */
+  const bump=(x,c,k)=>Math.pow(.5+.5*Math.cos(x-c),k);
+  const ph1=phase+Math.PI,stride=Math.sin(phase),counter=Math.sin(ph1);
+  const hip0=(.92*stride-.12)*run+pocketChop,hip1=(.92*counter-.12)*run-pocketChop;   // more forward reach than back extension
+  const kneeOf=x=>(.18+.28*bump(x,0,3)+1.2*bump(x,Math.PI,2))*run;                     // light flex on landing, big tuck mid-swing
+  const footOf=x=>(-.42*bump(x,Math.PI/2+.25,2)+.14*bump(x,Math.PI+.9,2))*run;          // toe push-off, then toes up for the swing
+  const knee0=kneeOf(phase)+(isQBInPocket?.18:0),knee1=kneeOf(ph1)+(isQBInPocket?.18:0);
 
   let leg0=mixp(hip0,-.34,-.35,-.76,.55),leg1=mixp(hip1,.26,.28,.74,.75),kA=null,kB=null;
   if(kicking){
@@ -1320,16 +1328,18 @@ function anim(dt){
    p.knees[1].rotation.x+=(k1-p.knees[1].rotation.x)*jointEase;
   }
   if(p.feet){
-   const f0=stK?stK.F[0]:mixp(-Math.max(0,stride)*.42*run,null,0,-.22,null),f1=stK?stK.F[1]:kicking?-.55:mixp(-Math.max(0,counter)*.42*run,null,0,-.22,null);
+   const f0=stK?stK.F[0]:mixp(footOf(phase),null,0,-.22,null),f1=stK?stK.F[1]:kicking?-.55:mixp(footOf(ph1),null,0,-.22,null);
    p.feet[0].rotation.x+=(f0-p.feet[0].rotation.x)*jointEase;
    p.feet[1].rotation.x+=(f1-p.feet[1].rotation.x)*jointEase;
   }
 
-  let lArmX=-.32-.82*stride*run,lArmZ=-.04+Math.sin(phase*.5)*.05*run;
-  let rArmX=-.32-.82*counter*run,rArmZ=.04-Math.sin(phase*.5)*.05*run;
-  let lElbX=-.25-.48*Math.max(0,-stride)*run;
-  let rElbX=-.25-.48*Math.max(0,-counter)*run;
-  let torsoTwist=-stride*.18*run;
+  // Arms swing opposite the same-side leg, trailing it slightly; elbows hold ~90 degrees and fold a bit more on the forward swing.
+  const swL=Math.sin(phase-.25),swR=Math.sin(ph1-.25);
+  let lArmX=-.3-.7*swL*run,lArmZ=-.04-.03*run+.06*swL*run;
+  let rArmX=-.3-.7*swR*run,rArmZ=.04+.03*run-.06*swR*run;
+  let lElbX=-.25-(.95+.3*swL)*run;
+  let rElbX=-.25-(.95+.3*swR)*run;
+  let torsoTwist=-stride*.15*run;
   const swd=[lArmX,lArmZ,lElbX,rArmX,rArmZ,rElbX];let spc=0;
 
   if(p.tk){spc=1;
@@ -1396,7 +1406,7 @@ function anim(dt){
     lArmX=-.96;lArmZ=-.38;lElbX=-1.68;
     torsoTwist=.12;
    }else{
-    lArmX=-.32-.98*stride*run;lArmZ=-.16;lElbX=-.55-.65*Math.max(0,-stride)*run;
+    lArmX=-.3-.8*swL*run;lArmZ=-.16;lElbX=-.55-(.55+.3*swL)*run;
     torsoTwist=-stride*.14*run;
    }
   }else if(catchingTarget){spc=1;
@@ -1433,7 +1443,7 @@ function anim(dt){
    p.torso.rotation.x+=(forwardBend-p.torso.rotation.x)*(1-Math.exp(-dt*10));
   }
   if(p.towel){
-   p.towel.rotation.x=-.12-run*.38-Math.abs(Math.sin(phase*2))*.14;
+   p.towel.rotation.x=-.12-run*.38-(.5-.5*Math.cos(phase*2))*.14*run;
    p.towel.rotation.z=Math.sin(phase)*.24*run;
   }
 
@@ -1442,12 +1452,13 @@ function anim(dt){
    let d=Math.atan2(p.v.x,p.v.z)-p.o.rotation.y;
    d=Math.atan2(Math.sin(d),Math.cos(d));
    turnDelta=d;
-   p.o.rotation.y+=d*(1-Math.exp(-dt*11));
+   // Ease toward the new heading, capped at ~10 rad/s so sharp cuts sweep around instead of snapping.
+   p.o.rotation.y+=cl(d*(1-Math.exp(-dt*10)),-dt*10,dt*10);
   }
-  const bankRoll=cl(-turnDelta*.45,-.32,.32)+Math.sin(phase)*.075*run;
-  p.o.rotation.z+=(bankRoll-p.o.rotation.z)*(1-Math.exp(-dt*11));
+  const bankRoll=cl(-turnDelta*.4,-.3,.3)+Math.sin(phase)*.05*run;
+  p.o.rotation.z+=(bankRoll-p.o.rotation.z)*(1-Math.exp(-dt*8));
 
-  const lean=stK?0:diving?0:trucking?.34:coverBall?.24:blocking?.24:run*.135+(carrying?.04:0);
+  const lean=stK?0:diving?0:trucking?.34:coverBall?.24:blocking?.24:run*.13+(carrying?.04:0)+cl((p.accS||0)*.012,-.08,.12);
   p.o.rotation.x+=((stumble?0:lean)-p.o.rotation.x)*(1-Math.exp(-dt*10));
 
   if(p.head){
@@ -1472,7 +1483,8 @@ function anim(dt){
    p.o.rotation.z+=(Math.sin(performance.now()*.0012+p.i)*.008-p.o.rotation.z)*Math.min(1,dt*2);
   }
   const jumpY=jumping?1.32*Math.sin(Math.PI*cl(1-p.jp/.62,0,1)):diving?.42*Math.sin(Math.PI*cl(1-p.dv/.45,0,1)):0;
-  const runBounce=Math.abs(Math.sin(phase*2))*.075*run*(1-Math.max(wb.j,wb.d,wb.s));
+  // Body rises smoothly through each flight phase and settles at each footfall (twice per stride), with no sharp V at contact.
+  const runBounce=(.5-.5*Math.cos(phase*2))*.06*run*(1-Math.max(wb.j,wb.d,wb.s));
   p.p.y=jumpY+runBounce;
   if(p.shadow){
    p.shadow.position.x=p.p.x;p.shadow.position.z=p.p.z;
