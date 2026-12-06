@@ -1573,14 +1573,16 @@ function bld(){const parts=[],api={
  loft(rings,seg,x=0,y=0,z=0){const g=loftGeo(rings,seg);g.translate(x,y,z);return api.raw(g,null)},
  mesh(parent,mat=PM){const g=mergeGeometries(parts,false);parts.forEach(q=>q.dispose());const m=new T.Mesh(g,mat);m.castShadow=true;parent.add(m);return m}};return api}
 
-function makeNumberTexture(numStr,mainHex,trimHex){
- const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
- x.font='900 76px "Arial Black",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
- x.lineWidth=14;x.strokeStyle='rgba(8,12,20,.9)';x.strokeText(numStr,64,66);
- x.lineWidth=8;x.strokeStyle=mainHex;x.strokeText(numStr,64,66);
- x.fillStyle=trimHex;x.fillText(numStr,64,66);
- const nt=new T.CanvasTexture(c);nt.colorSpace=T.SRGBColorSpace;nt.anisotropy=2;return nt}
-function numMat(tm,n){const k=tm.a+n;return NTX[k]||(NTX[k]=new T.MeshStandardMaterial({map:makeNumberTexture(String(n),hx(tm.c),hx(tm.s)),alphaTest:.4,roughness:.85,side:T.DoubleSide}))}
+// Tall block numerals (condensed and stretched like football numbers) filling most of the patch.
+function makeNumberTexture(numStr,fillHex,trimHex){
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.font='900 150px "Arial Black",Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+ const w=x.measureText(numStr).width,sx=Math.min(.9,200/w);x.translate(128,134);x.scale(sx,1.32);
+ x.lineWidth=26;x.strokeStyle='rgba(8,12,20,.9)';x.strokeText(numStr,0,0);
+ x.lineWidth=16;x.strokeStyle=trimHex;x.strokeText(numStr,0,0);
+ x.fillStyle=fillHex;x.fillText(numStr,0,0);
+ const nt=new T.CanvasTexture(c);nt.colorSpace=T.SRGBColorSpace;nt.anisotropy=4;return nt}
+function numMat(tm,n){const k=tm.a+n;if(NTX[k])return NTX[k];const col=jColors(tm);return NTX[k]=new T.MeshStandardMaterial({map:makeNumberTexture(String(n),col.fill,col.trim),alphaTest:.4,roughness:.85,side:T.DoubleSide})}
 /* helmet logo: the nickname's initial in italic block lettering, one material per team */
 const LTX={};
 function logoMat(tm){if(LTX[tm.a])return LTX[tm.a];const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),ch=tm.n.split(' ').pop()[0];
@@ -1630,6 +1632,26 @@ function helmetShell(jc,tc){const A=48,E=22,e0=-.8,e1=Math.PI/2,pos=[],col=[],id
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
  const nr=g.attributes.normal;for(let r=0;r<=E;r++){const i0=r*(A+1),i1=i0+A,x=nr.getX(i0)+nr.getX(i1),y=nr.getY(i0)+nr.getY(i1),z=nr.getZ(i0)+nr.getZ(i1),l=Math.hypot(x,y,z)||1;nr.setXYZ(i0,x/l,y/l,z/l);nr.setXYZ(i1,x/l,y/l,z/l)}
  return g}
+/* A decal that hugs the lofted torso: each row takes the body's cross-section (ellipse rx/rz, centre zo) at its height. */
+function jerseyPatch(rows,w,y0,y1,front,off){const cols=10,rw=6,pos=[],uv=[],idx=[],sg=front?1:-1;
+ const at=y=>{let i=0;while(i<rows.length-2&&rows[i+1].y<y)i++;const a=rows[i],b=rows[i+1],k=Math.max(0,Math.min(1,(y-a.y)/(b.y-a.y)));return{rx:a.rx+(b.rx-a.rx)*k,rz:a.rz+(b.rz-a.rz)*k,zo:a.zo+(b.zo-a.zo)*k}};
+ for(let r=0;r<=rw;r++){const y=y0+(y1-y0)*r/rw,s=at(y);for(let i=0;i<=cols;i++){const x=-w/2+w*i/cols,q=Math.min(.97,Math.abs(x)/s.rx);
+  pos.push(x,y-1.02,s.zo+sg*(s.rz*Math.sqrt(1-q*q)+off));uv.push(front?i/cols:1-i/cols,r/rw)}}
+ for(let r=0;r<rw;r++)for(let i=0;i<cols;i++){const a=r*(cols+1)+i,b=a+1,c=a+cols+2,d=a+cols+1;if(front)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g}
+/* Jersey lettering colours: white numbers trimmed in the secondary colour (a darker shade of the jersey when the
+   secondary is itself white/silver); a few teams wear coloured numbers. */
+const GOLDNUM=new Set(['PIT']);
+function jColors(tm){const fill=GOLDNUM.has(tm.a)?hx(tm.s):lum(tm.c)>.65?hx(tm.s):'#ffffff',sl=lum(tm.s)>.78||GOLDNUM.has(tm.a);
+ const dk=new T.Color(tm.c).multiplyScalar(.45);return{fill,trim:sl?'#'+dk.getHexString():hx(tm.s)}}
+// Surname as printed on the back: everything after the first name, so "St. Brown" and "Harrison Jr." stay intact.
+const lastName=n=>{const t=String(n).trim().split(/\s+/);return(t.length>1?t.slice(1).join(' '):t[0]).toUpperCase()};
+const NMX={};
+function nameMat(tm,n){const s=lastName(n),k=tm.a+'|'+s;if(NMX[k])return NMX[k];const c=document.createElement('canvas');c.width=512;c.height=88;const x=c.getContext('2d'),col=jColors(tm);
+ x.font='900 60px "Arial Black",Impact,sans-serif';try{x.letterSpacing='3px'}catch(e){}x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+ const w=x.measureText(s).width,sx=Math.min(1,470/w);x.translate(256,46);x.scale(sx,1);
+ x.lineWidth=12;x.strokeStyle='rgba(8,12,20,.85)';x.strokeText(s,0,0);x.lineWidth=7;x.strokeStyle=col.trim;x.strokeText(s,0,0);x.fillStyle=col.fill;x.fillText(s,0,0);
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return NMX[k]=new T.MeshStandardMaterial({map:t,alphaTest:.4,roughness:.85,side:T.DoubleSide})}
 function numPatch(w,h,rx,rz,zo,y,front){const seg=6,pos=[],uv=[],idx=[],sg=front?1:-1;
  for(let r=0;r<2;r++)for(let i=0;i<=seg;i++){const x=-w/2+w*i/seg,zz=zo+sg*(rz*Math.sqrt(Math.max(0,1-x*x/(rx*rx)))+.014);pos.push(x,y-h/2+r*h,zz);uv.push(front?i/seg:1-i/seg,r)}
  for(let i=0;i<seg;i++){const a=i,b=i+1,c=seg+2+i,d=seg+1+i;if(front)idx.push(a,b,c,a,c,d);else idx.push(a,c,b,a,d,c)}
@@ -1668,7 +1690,7 @@ function mkP(tm,i,def){const ro=(def?tm.def:tm.off)||null,rr=ro?ro[i]:null,jn=rr
  const sb=skinBuilder();
  // Torso, one continuous surface: pelvis -> belt -> waist -> chest -> shoulder-pad yoke -> collar -> neck (model-space heights).
  const tr=(y,rx,rz,c,w,zo=0)=>({y,rx,rz,c,w,zo});
- sb.loft([
+ const TROWS=[
   tr(.80,hW*.70,hW*.55,pc,[[0,1]],-.03),
   tr(.88,hW*.92,hW*.72,pc,[[0,1]],-.04),
   tr(.97,hW*.98,hW*.76,pc,[[0,1]],-.02),
@@ -1688,7 +1710,7 @@ function mkP(tm,i,def){const ro=(def?tm.def:tm.off)||null,rr=ro?ro[i]:null,jn=rr
   tr(1.87,.13,.125,skin,[[1,1]]),
   tr(1.95,.12,.12,skin,W2(1,2,.5),.005),
   tr(2.02,.11,.11,skin,[[2,1]],.01)
- ],28);
+ ];sb.loft(TROWS,28);
  for(const side of [-1,1]){
   // Arm, one tube from inside the shoulder pad to the fingertips; skin weights blend across the elbow.
   const S=side<0?3:5,E=S+1,fore=B.sleeve==='sleeve'?WH:skin;
@@ -1718,9 +1740,11 @@ function mkP(tm,i,def){const ro=(def?tm.def:tm.off)||null,rr=ro?ro[i]:null,jn=rr
  sb.mesh(fallback,bones,g);
 
  // Rigid details riding on the torso: chest/back numbers, shoulder ("TV") numbers, back plate, towel.
- const nm=numMat(tm,jn),nw=Math.min(.44,cW*.92),nh=nw*1.04;
- const fn=new T.Mesh(numPatch(nw,nh,cW*1.0,cW*.75,.009,.44,true),nm);fn.geometry.translate(0,0,cW*.03+.002);torso.add(fn);
- const bn2=new T.Mesh(numPatch(nw*1.08,nh*1.08,cW*1.0,cW*.75,.009,.45,false),nm);bn2.geometry.translate(0,0,-.008);torso.add(bn2);
+ // Numbers and the name bar follow the torso surface (TROWS), so they sit flat on the chest and back at every height.
+ const nm=numMat(tm,jn),ns=.36;
+ torso.add(new T.Mesh(jerseyPatch(TROWS,ns,1.29,1.29+ns,true,.012),nm));
+ torso.add(new T.Mesh(jerseyPatch(TROWS,ns,1.28,1.28+ns,false,.012),nm));
+ if(rr){const lm=nameMat(tm,rr.n);if(lm)torso.add(new T.Mesh(jerseyPatch(TROWS,Math.min(.44,cW*.92),1.655,1.73,false,.013),lm))}
  {const x0=sW*.88,x1=Pw*.92,x2=Pw*.62,y1=1.78,y2=1.82,f=cl((x1-x0)/(x1-x2),0,1),y0=y1+f*(y2-y1),be=Math.PI/2-Math.atan2(y2-y1,x1-x2);
   for(const sd of [-1,1]){const pg=new T.PlaneGeometry(.2,.2);pg.rotateY(sd*Math.PI/2);pg.rotateZ(sd*be);
    pg.translate(sd*x0+sd*Math.cos(be)*.014,y0-1.02+Math.sin(be)*.014,0);torso.add(new T.Mesh(pg,nm))}}
@@ -3446,11 +3470,11 @@ if(/dev=ball/.test(location.hash)){window.BD=1;$('mn').classList.remove('on');co
  if(fast){BLOOM=0;sc.visible=false;S.paused=1;const iv=setInterval(()=>{for(let i=0;i<300&&S.ph!='over'&&!window.FRZ;i++){update(1/30);if(window.POSEC)POSEC();if(!window.NANR&&i%10==0){S.A.forEach((p,k)=>{if(window.NANR)return;let bad=isNaN(p.p.x+p.p.z+p.v.x+p.v.z)?'pos':'';if(!bad){p.o.updateMatrixWorld(true);p.o.traverse(o=>{if(!bad&&o.matrixWorld.elements.some(isNaN))bad='mat:'+(o.name||o.type)})}if(bad){window.NANR=1;console.log('NANBUG '+bad+' team'+(k<11?0:1)+' idx'+p.i+' ph='+S.ph+' k='+(L&&L.k)+' ret='+(L&&L.ret)+' isH='+(L.h===p)+' fum='+!!L.fum+' off='+(L.off&&L.off.n)+' tk='+!!p.tk+' juke='+!!p.juke+' spin='+!!p.spin+' fl='+p.fl+' hd='+p.hd+' p='+[p.p.x,p.p.z,p.v.x,p.v.z].join(','))}})}if(S.ph=='pc')pick(S.pos?aiDef(.75):aiOff(.75))}if(S.ph=='over'){clearInterval(iv);console.log('FINAL '+S.sc.join('-')+' '+JSON.stringify(S.st))}},0)}
  else setInterval(()=>{if(S.ph=='pc')pick(S.pos?aiDef():aiOff())},200)},600)}}
 // dev: #dev=sim2&pose=qb|run|throw|tk freezes the auto-sim at that moment with a close-up camera on the ball carrier
-{const m=location.hash.match(/pose=(qb|run|throw|tk|fg\d)/);if(m){const w=m[1],sd=+((location.hash.match(/side=(-?\d)/)||[])[1]||1);let hit=0;
- window.POSEC=()=>{if(hit||!S||!L)return;const fgw=w[0]==='f';if(!fgw&&w!=='tk'&&(S.ph!=='live'||L.end))return;const h=fgw?L.holder:L.h,Q=L.O&&L.O[0];if(!h)return;
+{const m=location.hash.match(/pose=(qb|run|throw|tk|def|fg\d)/);if(m){const w=m[1],sd=+((location.hash.match(/side=(-?\d)/)||[])[1]||1);let hit=0;
+ window.POSEC=()=>{if(hit||!S||!L)return;const fgw=w[0]==='f';if(!fgw&&w!=='tk'&&(S.ph!=='live'||L.end))return;const h=fgw?L.holder:w==='def'?L.E[5]:L.h,Q=L.O&&L.O[0];if(!h)return;
   const fs=+w.slice(2),g=L.fg,ok=fgw?(S.ph==='kick'&&g&&(fs===0?L.t>.5&&g.ph===0:fs===1?g.ph===1&&g.t>.22:fs===2?g.ph===1&&g.t>.52:!!(L.kickSequence&&L.kickSequence.t>.62))):w==='qb'?(h===Q&&L.k==='p'&&L.t>.7&&!L.sc&&!Q.throwAnim):w==='throw'?(Q.throwAnim>.25&&L.h===Q):w==='run'?(h!==Q&&H(h.v.x,h.v.z)>4&&L.t>1):(h.tk&&h.tk.pr>.55);
   if(!ok)return;hit=h;S.A.forEach(q=>{if(q!==h&&!/all/.test(location.hash)){q.o.visible=false;q.shadow.visible=false}});window.FRZ=1;S.paused=1;sc.visible=true;$('bn').style.display='none'};
- setInterval(()=>{if(!hit)return;const p=hit,ry=p.o.rotation.y;cam.position.set(p.p.x+Math.cos(ry)*3.2*sd+Math.sin(ry)*3,2.1,p.p.z-Math.sin(ry)*3.2*sd+Math.cos(ry)*3);cam.lookAt(p.p.x,1.15,p.p.z);cam.fov=40;cam.updateProjectionMatrix()},5)}}
+ setInterval(()=>{if(!hit)return;const p=hit,ry=p.o.rotation.y,cv=(location.hash.match(/cam=(back|front)/)||[])[1];if(cv){const s=cv=='back'?-1:1;cam.position.set(p.p.x+Math.sin(ry)*2.3*s+Math.cos(ry)*.5,1.75,p.p.z+Math.cos(ry)*2.3*s-Math.sin(ry)*.5);cam.lookAt(p.p.x,1.45,p.p.z);cam.fov=40;cam.updateProjectionMatrix();return}cam.position.set(p.p.x+Math.cos(ry)*3.2*sd+Math.sin(ry)*3,2.1,p.p.z-Math.sin(ry)*3.2*sd+Math.cos(ry)*3);cam.lookAt(p.p.x,1.15,p.p.z);cam.fov=40;cam.updateProjectionMatrix()},5)}}
 {const m=location.hash.match(/dev=(pcd?)\b/);if(m)setTimeout(()=>{$('go').click();setTimeout(()=>{S.stNext=null;L.fly=null;L.kickSequence=null;S.pos=m[1]=='pcd'?1:0;pcShow()},400)},600)}
 addEventListener('blur',()=>{for(const k in K)K[k]=0;if(S&&S.T&&S.ph!='over'&&!S.paused)pz(true)});
 </script></body></html>
