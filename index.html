@@ -36,6 +36,29 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-of
 #js{width:120px;height:120px;border-radius:50%;border:2px solid var(--bd);background:var(--pn);position:relative}#jk{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:var(--ac);opacity:.85}
 #ab{display:grid;grid-template-columns:repeat(3,58px);gap:8px;direction:rtl}#ab b{width:58px;height:58px;border-radius:50%;background:var(--pn);border:2px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:11px}
 @media(pointer:coarse){#hint{bottom:calc(env(safe-area-inset-bottom,0px) + 140px)}}
+/* ===== broadcast package: score bar + banners ===== */
+:root{--bc:#0a1424;--bc2:#16284a;--bt:#f4f7fb;--gold:#ffd400}
+#sb{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding:0;border:0;border-radius:0;background:none;overflow:visible;max-width:none;font:800 15px/1 system-ui,Arial,sans-serif;color:var(--bt);text-align:left;white-space:nowrap;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55));z-index:3}
+.sbw{display:flex;align-items:stretch;height:44px}
+.sbw>div{clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);margin-right:-4px;display:flex;align-items:center}
+.sbt{gap:9px;padding:0 16px 0 18px;min-width:118px;position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 85%,#fff),var(--tc) 45%,color-mix(in srgb,var(--tc) 65%,#000))}
+.sbt .ab{font:900 italic 17px/1 system-ui;letter-spacing:.05em;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sbt .sc{font:900 27px/1 system-ui;margin-left:auto;font-variant-numeric:tabular-nums;text-shadow:0 2px 3px rgba(0,0,0,.55)}
+.sbt .to{position:absolute;left:18px;bottom:5px;display:flex;gap:3px}.sbt .to i{width:11px;height:3px;background:#fff}.sbt .to i.u{background:rgba(255,255,255,.22)}
+.fb{width:15px;height:9px;border-radius:50%;background:#8a4b1c;box-shadow:inset 0 0 0 1px #3a1d08;position:relative;flex:none}.fb:after{content:'';position:absolute;left:4px;right:4px;top:4px;height:1px;background:#fff}
+.sbc{gap:11px;padding:0 18px;background:linear-gradient(180deg,var(--bc2),var(--bc));font-variant-numeric:tabular-nums}
+.sbc .q{font:800 12px system-ui;opacity:.75;letter-spacing:.06em}.sbc .clk{font:900 22px system-ui}.sbc .pcl{font:900 15px system-ui;color:var(--gold)}.sbc .pcl.lo{color:#ff4b3e}
+.sbd{gap:10px;padding:0 20px;background:linear-gradient(180deg,#ffe45c,var(--gold));color:var(--bc);font:900 italic 16px system-ui}.sbd small{font:800 12px system-ui;opacity:.7;font-style:normal}
+.sbx{position:absolute;right:14px;bottom:100%;margin-bottom:3px;background:var(--bc);color:var(--bt);font:700 10px system-ui;letter-spacing:.08em;padding:3px 9px;opacity:.85}
+@media(max-width:760px){#sb{transform:translateX(-50%) scale(.64);transform-origin:50% 100%}}
+@media(pointer:coarse){#sb{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 6px);transform:translateX(-50%) scale(.64);transform-origin:50% 0}#tb{top:calc(env(safe-area-inset-top,0px) + 42px)}}
+#hint{bottom:calc(env(safe-area-inset-bottom,0px) + 66px)}
+#bn{top:20%;font:inherit;text-shadow:none;transition:opacity .35s}
+#bn .bw{display:inline-block;position:relative;padding:12px 56px 13px;background:linear-gradient(90deg,transparent,var(--tc) 14%,color-mix(in srgb,var(--tc) 70%,#000) 86%,transparent);transform:skewX(-12deg);animation:bnIn .42s cubic-bezier(.2,.9,.25,1.15) both}
+#bn .bw:before,#bn .bw:after{content:'';position:absolute;left:10%;right:10%;height:3px;background:var(--gold)}#bn .bw:before{top:-5px}#bn .bw:after{bottom:-5px}
+#bn .bt{display:block;font:900 italic clamp(30px,7vw,76px)/1 system-ui;color:#fff;letter-spacing:.02em;text-shadow:0 3px 0 rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.5);transform:skewX(12deg)}
+#bn .bs{display:block;margin-top:7px;font:800 clamp(13px,2.2vw,20px)/1 system-ui;color:var(--gold);letter-spacing:.14em;transform:skewX(12deg)}
+@keyframes bnIn{from{transform:skewX(-12deg) translateX(-55vw);opacity:0}to{transform:skewX(-12deg) translateX(0);opacity:1}}
 </style></head><body>
 <div id="vg"></div><div id="sb"></div><div id="bn" aria-live="polite"></div><div id="mt"><i></i></div><div id="hint"></div><div id="aimui"><div id="aimline"></div><div id="aimtarget"></div><div id="aimlabel"></div></div><div id="tb"><button id="pb" title="Pause and controls">☰ Pause</button><button id="sd" title="Sound on/off">🔊</button></div><div id="tc"><div id="js"><div id="jk"></div></div><div id="ab"><b id="b1">SPRINT</b><b id="b2">ACTION</b><b id="b3">TRUCK</b><b id="b4">JUKE</b><b id="b5">SPIN</b></div></div>
 <div class="ov on" id="mn"><div class="pn"><h2>GRIDIRON BLITZ 3D</h2>
@@ -726,7 +749,10 @@ function amb(){try{AC=AC||new AudioContext();const n=AC.sampleRate*2,b=AC.create
 const go=(p,tx,tz,s,dt)=>{const dx=tx-p.p.x,dz=tz-p.p.z,d=H(dx,dz)||1,k=Math.min(1,d/.7)*s,a=Math.min(1,dt*7.5);p.v.x+=(dx/d*k-p.v.x)*a;p.v.z+=(dz/d*k-p.v.z)*a},
 drive=(p,ix,iz,s,dt)=>{const m=H(ix,iz)||1,a=Math.min(1,dt*8.5),on=ix||iz?1:0;p.v.x+=(ix/m*s*on-p.v.x)*a;p.v.z+=(iz/m*s*on-p.v.z)*a},
 fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),fd=()=>{S.fd=Math.min(100,S.yd+10)},ck=()=>{if(S.ot)S.over=1},ydOf=(h)=>Math.round(50+L.D*h.p.z);
-function bn(t){const e=$('bn');e.textContent=t;e.style.opacity=1;clearTimeout(bt);bt=setTimeout(()=>e.style.opacity=0,1900)}
+// Broadcast banner: "TITLE · sub · sub" -> big italic title over a team-coloured ribbon, details underneath.
+function bn(t,col){const e=$('bn'),[a,...b]=String(t).split(' · '),c=col!=null?col:(S&&S.tm?TM[S.tm[S.pos]].c:0x16284a);
+ e.innerHTML=`<div class="bw" style="--tc:${hx(c)}"><span class="bt">${a}</span>${b.length?`<span class="bs">${b.join(' · ')}</span>`:''}</div>`;
+ e.style.opacity=1;clearTimeout(bt);bt=setTimeout(()=>e.style.opacity=0,1900)}
 function place(p,i,x,f,fc,off){p.p.set(x,0,L.lz+L.D*f);p.v.set(0,0,0);p.o.rotation.set(0,fc>0?0:Math.PI,0);p.fl=p.tcd=p.jk=p.tr=p.jp=p.dv=p.swat=p.bl=p.throwAnim=p.throwWindup=p.hitStagger=p.tackleLock=0;p.throwQueue=null;p.kickAnim=null;p.tk=null;p.lunge=0;p.snapA=0;p.juke=p.spin=null;p.mcd=0;if(p.pose)p.pose.rotation.y=0;if(p.fg){p.fg.rotation.set(0,0,0);p.fg.position.set(0,1,0)}p.bk=p.rec=p.idle=p.ait=0;p.hq=p.pu=null;p.sta=1;const r=off?AO:AD;p.spd=p.b*r[0][i];p.str=r[1][i];p.cat=r[2][i]*(off?p.tm.pa:1);p.tkl=(r[3]?r[3][i]:.9)*p.tm.de}
 function setup(off,def){const o=S.pos,D=o?-1:1,lz=D*(S.yd-50),O=S.T[o],E=S.T[1-o];
 L={D,lz,O,E,off,def,k:off.t,t:-.5,h:O[0],fly:null,end:0,sc:0,ctl:null,ct:0,bk:[],ps:0,pst:0,sn:0,ret:0};
@@ -1686,7 +1712,11 @@ else if(e.ph=='live'&&!l.end)t=!u?'WASD move the highlighted defender · Shift s
 $('hint').textContent=t;$('hint').style.display=t?'block':'none'}
 let sbLast='';function sbSet(h){if(h!==sbLast){sbLast=h;$('sb').innerHTML=h}}
 function hud(){const e=S,tm=e.tm.map(i=>TM[i]),stLbl=e.ph=='kick'&&L?(L.k=='ko'?'KICKOFF':L.k=='xp'?'PAT ATTEMPT':L.k=='u'?'PUNT':'FIELD GOAL'):null,dn=stLbl||(['1st','2nd','3rd','4th'][e.dn-1]+' & '+(e.fd>=100?'Goal':e.fd-e.yd)),sp=e.yd<50?'OWN '+e.yd:e.yd>50?'OPP '+(100-e.yd):'50';
-sbSet(`<div class="r1"><span><b>${tm[0].a}</b> <big>${e.sc[0]}</big>${e.pos==0?' ●':''}</span><span>${e.q>4?'OT':'Q'+e.q} <big>${fmt(e.cl)}</big></span><span>${e.pos?'● ':''}<big>${e.sc[1]}</big> <b>${tm[1].a}</b></span></div><div class="r2">${dn.replace('&','&amp;')} · ${sp} · TO ${e.to[0]}–${e.to[1]} · Wind ${e.wd<0?'←':'→'}${Math.abs(e.wd)}${e.ph=='pc'?' · Clock '+Math.ceil(e.pk):''}</div>`);
+// Play clock: play-call countdown, then the pre-snap clock until the ball is snapped.
+const pcl=e.ph=='pc'?e.pk:(e.ph=='live'&&L&&L.ps)?Math.max(0,20-L.pst):null;
+const team=k=>`<div class="sbt" style="--tc:${hx(tm[k].c)}"><span class="ab">${tm[k].a}</span>${e.pos==k&&e.ph!='kick'?'<span class="fb"></span>':''}<span class="sc">${e.sc[k]}</span><span class="to">${[0,1,2].map(j=>`<i class="${j<e.to[k]?'':'u'}"></i>`).join('')}</span></div>`;
+sbSet(`<div class="sbw">${team(0)}${team(1)}<div class="sbc"><span class="q">${e.q>4?'OT':['1ST','2ND','3RD','4TH'][e.q-1]}</span><span class="clk">${fmt(e.cl)}</span>${pcl!=null?`<span class="pcl${pcl<6?' lo':''}">:${String(Math.ceil(pcl)).padStart(2,'0')}</span>`:''}</div><div class="sbd">${dn.toUpperCase().replace('&','&amp;')}<small>${sp}</small></div></div><div class="sbx">WIND ${e.wd<0?'◀':'▶'} ${Math.abs(e.wd)} MPH</div>`);
+$('sb').style.display=e.ph=='pc'?'none':'block';
 $('tb').style.display='flex';
 if(e.ph=='pc'&&$('pk')){$('pk').style.width=cl(e.pk/25,0,1)*100+'%';$('pk').style.background=e.pk<6?'#d33':'var(--ac)';$('pt').textContent=`${dn} at ${sp} · ${Math.ceil(e.pk)}s · ★ coach pick · T = timeout (${e.to[0]})`}
 $('tc').style.display=coarse&&(e.ph=='live'||e.ph=='kick')?'flex':'none';hint()}
