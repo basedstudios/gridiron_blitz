@@ -714,10 +714,22 @@ function startKick(t,yd){
  hud();
 }
 function pick(p){$('pc').classList.remove('on');const u=S.pos==0,o=u?p:aiOff(),d=u?aiDef():p;setup(o,d);L.t=-.5;if(o.t=='f'||o.t=='u'||o.t=='xp'||o.t=='ko'){S.ph='kick';L.t=0;if(S.pos==0)$('mt').style.display='block'}else{S.ph='live';L.ps=1;L.pst=0;L.cad=1.4+R()*1.6}}
-function after(ban,stop){if(!stop)S.cl=Math.max(0,S.cl-9);bn(ban);snd('w');S.ph='af';S.at=2.4}
+function after(ban,stop){if(!stop)S.cl=Math.max(0,S.cl-9);bn(ban);snd('w');S.ph='af';S.at=L&&L.cel?3.4:2.4}
+/* ===== celebrations: scorer / sacker / interceptor celebrates once on his feet; nearby teammates run in ===== */
+function celStart(p,type){if(!p)return;const tm=S.T.find(t=>t.includes(p))||[],dq=q=>H(q.p.x-p.p.x,q.p.z-p.p.z);
+ const mates=tm.filter(q=>q!==p&&q.fl<=0&&dq(q)<30).sort((a,b)=>dq(a)-dq(b)).slice(0,3);L.cel={p,type,t:0,on:0,mates}}
+function celUpd(dt){const c=L.cel;if(!c)return;const p=c.p;
+ if(!c.on){if(p.fl>0||p.tk)return;c.on=1;c.t=0}
+ c.t+=dt;
+ if(L.h===p&&!L.loose){
+  if(c.type==='spike'){if(c.t>.75){L.loose={vx:0,vy:-11,vz:0};snd('h')}}
+  else if(c.t>.25)L.loose={vx:(R()-.5)*3,vy:3.5,vz:(R()-.5)*3}}   // flip the ball away
+ if(c.type==='leap'&&p.jp<=0&&((c.t>.35&&c.t<.5)||(c.t>1.3&&c.t<1.45)))p.jp=.62;
+ c.mates.forEach((q,k)=>{if(q.fl>0||q.tk)return;const a=k*2.1+.6,tx=p.p.x+Math.sin(a)*2,tz=p.p.z+Math.cos(a)*2;go(q,tx,tz,q.spd*.8,dt);q.celRun=1;
+  if(H(q.p.x-p.p.x,q.p.z-p.p.z)<3.2&&q.jp<=0&&R()<dt*.9)q.jp=.62})}
 function fin(k,yd){if(L.end)return;L.end=1;L.fly=null;const o=S.pos,e=1-o,st=S.st[o],run=L.k=='r'||L.sc||L.ret,ys=n=>{if(!L.ret){if(run)st.ry+=n;else st.py+=n}};let ban='',stop=0;
 if(k=='int'||k=='fum'){st.to++;S.pos=e;S.yd=yd>=100?20:cl(100-yd,1,99);S.dn=1;fd();ban=k=='int'?'INTERCEPTION!':'FUMBLE!';snd('c');stop=1}
-else if(k=='td'){ys(100-S.yd);st.td++;S.sc[o]+=6;ban='TOUCHDOWN!';snd('c');stop=1;S.stNext='xp'}
+else if(k=='td'){ys(100-S.yd);st.td++;S.sc[o]+=6;ban='TOUCHDOWN!';celStart(L.h,['spike','leap','point','dance'][R()*4|0]);snd('c');stop=1;S.stNext='xp'}
 else if(k!='inc'&&k!='deflect'&&yd<=0){S.sc[e]+=2;ban='SAFETY!';S.pos=e;S.yd=35;S.dn=1;fd();stop=1;ck();S.stNext='ko'}
 else{if(k=='inc'||k=='deflect'){S.dn++;ban=k=='deflect'?'PASS KNOCKED DOWN!':'INCOMPLETE';stop=1}
 else{ys(yd-S.yd);if(k=='sack'){st.sk++;ban='SACKED!'}if(k=='oob')stop=1;const gn=yd-S.yd;ban=(ban?ban+' ':'')+(gn>=0?'+':'')+gn+' YDS';
@@ -843,7 +855,7 @@ if(L.O.includes(best)){L.h=best;best.v.multiplyScalar(.65);
   const ry=best.o.rotation.y;startTk(best,'c',Math.sin(ry),Math.cos(ry),{delay:.1,fd:.4,lift:.1});best.fl=1.4;
   const yd=ydOf(best);if(yd>=100)return fin('td',100);L.tag='DIVING CATCH!';return fin('tkl',yd)}
  if(f.cp==='high'&&best.jp>0)bn('HIGH-POINT CATCH!');
- else if(best===f.tg&&f.H>4.5&&((b.x-f.a.x)*best.v.x+(b.z-f.a.z)*best.v.z)>0&&H(best.v.x,best.v.z)>2)bn('OVER-THE-SHOULDER GRAB!')}else if(best.jp>0&&R()<.5)fin('inc',S.yd);else fin('int',ydOf({p:{z:b.z}}))}
+ else if(best===f.tg&&f.H>4.5&&((b.x-f.a.x)*best.v.x+(b.z-f.a.z)*best.v.z)>0&&H(best.v.x,best.v.z)>2)bn('OVER-THE-SHOULDER GRAB!')}else if(best.jp>0&&R()<.5)fin('inc',S.yd);else{L.h=best;celStart(best,'leap');fin('int',ydOf({p:{z:b.z}}))}}
 function carry(h,dt){const D=L.D;let sx=0,nr=99;
 L.E.forEach(d=>{if(d.fl>0)return;const dx=h.p.x-d.p.x,dz=h.p.z-d.p.z,q=dx*dx+dz*dz;if((d.p.z-h.p.z)*D>-1.5&&q<90){sx+=dx/(q+.6);nr=Math.min(nr,Math.sqrt(q))}});
 go(h,h.p.x+sx*16+(Math.abs(h.p.x)>19?-Math.sign(h.p.x)*5:0),h.p.z+D*12,h.spd*(nr>6?1.18:1),dt);if(nr<2.4&&h.jk<=0&&!h.spin&&h.mcd<=0&&R()<1-Math.pow(.95,dt*60)){if(R()<.3)spinGo(h,0,0);else{h.jk=.4;h.v.x+=(sx>=0?1:-1)*6}}}
@@ -1036,6 +1048,7 @@ function tackle(d,h,yd){
   bn('BALL STRIPPED · RECOVERED');
   fin('tkl',yd);
  }else{
+  if(h===Q&&!L.sc)celStart(d,'flex');
   fin(h===Q&&!L.sc?'sack':'tkl',yd);
  }
 }
@@ -1168,7 +1181,8 @@ function anim(dt){
   const sp=H(p.v.x,p.v.z);
   if(p.fl>0&&!p.tk)startTk(p,'pan',-Math.sin(p.o.rotation.y),-Math.cos(p.o.rotation.y),{delay:.03,fd:.4,lift:.06});
   if(p.fl>0){p.fl-=dt;if(!p.tk)p.v.multiplyScalar(Math.exp(-dt*9.75))}
-  if(L&&L.end&&!p.tk)p.v.multiplyScalar(Math.exp(-dt*6.3));
+  if(L&&L.end&&!p.tk&&!p.celRun)p.v.multiplyScalar(Math.exp(-dt*6.3));
+  p.celRun=0;
   if(p.tk)p.v.multiplyScalar(Math.exp(-dt*3.4));
   p.animMove=(p.animMove??0)+(cl(sp/6.5,0,1)-(p.animMove??0))*(1-Math.exp(-dt*11));
   p.ph+=sp*dt*2.15;
@@ -1193,6 +1207,7 @@ function anim(dt){
   if(p.juke){p.juke.t+=dt;if(p.juke.t>=p.juke.dur||p.tk)p.juke=null}
   if(p.spin&&p.pose){p.spin.t+=dt;const u=cl(p.spin.t/p.spin.dur,0,1);p.pose.rotation.y=p.spin.s*Math.PI*2*u*u*(3-2*u);if(u>=1||p.tk){p.spin=null;p.pose.rotation.y=0}}
   const hurdling=carrying&&jumping&&!p.tk;
+  const cel=L&&L.cel&&L.cel.on&&L.cel.p===p&&!p.tk?L.cel:null;
 
   let nearDef=99;
   if(carrying&&L.E){
@@ -1221,6 +1236,8 @@ function anim(dt){
   else if(p.juke){const u=cl(p.juke.t/p.juke.dur,0,1);fgR=-p.juke.s*.42*Math.sin(Math.PI*u);fgP=.18;fgY=.9}
   else if(p.spin){fgP=.12;fgY=.93}
   else if(hurdling){fgP=.35}
+  else if(cel&&cel.type==='dance'){fgR=Math.sin(cel.t*4.5)*.14;fgY=.93+Math.abs(Math.sin(cel.t*9))*.05}
+  else if(cel&&cel.type==='flex'){fgP=.3;fgY=.92}
   else if(diving){fgP=1.3;fgY=.85}
   else if(p.lunge>0){fgP=.6;fgY=.92;p.lunge-=dt}
   {const fe=1-Math.exp(-dt*(p.tk?70:14));p.fg.rotation.x+=(fgP-p.fg.rotation.x)*fe;p.fg.rotation.z+=(fgR-p.fg.rotation.z)*fe;p.fg.rotation.y+=(fgT-p.fg.rotation.y)*fe;p.fg.position.y+=(fgY-p.fg.position.y)*fe}
@@ -1284,6 +1301,14 @@ function anim(dt){
    }else{
     const wr=1-u;lArmX=-1.5*wr-.6*u;lArmZ=-.3-.5*u;lElbX=-.7*wr-.3;rArmX=-1.5*wr-.6*u;rArmZ=.3+.5*u;rElbX=-.7*wr-.3;
    }
+  }else if(cel){spc=1;const t=cel.t;torsoTwist=0;
+   if(cel.type==='spike'){lArmX=-.6;lArmZ=-.3;lElbX=-.5;
+    if(t<.75){const w=cl((t-.35)/.4,0,1);rArmX=-.4-2.4*w;rArmZ=.2;rElbX=-.3}
+    else{const w=cl((t-.75)/.15,0,1);rArmX=-2.8+2.6*w;rArmZ=.2;rElbX=-.2}}
+   else if(cel.type==='point'){lArmX=-2.9;lArmZ=-.25;lElbX=-.05;rArmX=-2.9;rArmZ=.25;rElbX=-.05}
+   else if(cel.type==='leap'){lArmX=-2.7;lArmZ=-.5;lElbX=-.2;rArmX=-2.7;rArmZ=.5;rElbX=-.2}
+   else if(cel.type==='dance'){const s=Math.sin(t*9);lArmX=-1.2+s*.6;rArmX=-1.2-s*.6;lArmZ=-.5;rArmZ=.5;lElbX=-1.4;rElbX=-1.4;torsoTwist=s*.35}
+   else{lArmX=-1.55;lArmZ=-.65;lElbX=-1.9;rArmX=-1.55;rArmZ=.65;rElbX=-1.9}  // flex
   }else if(p.snapA>0){spc=1;
    const u=1-p.snapA/.3;rArmX=-.2+1.3*u;rArmZ=-.1;rElbX=-.2;lArmX=-.9;lArmZ=-.12;lElbX=-.6;
   }else if(stK){spc=1;
@@ -1396,6 +1421,7 @@ function anim(dt){
     }
    }
    if(stK){headYaw=0;headPitch=stK.hd}
+   if(cel&&(cel.type==='point'||cel.type==='leap'))headPitch=-.6;
    p.head.rotation.y+=(headYaw-p.head.rotation.y)*(1-Math.exp(-dt*9));
    p.head.rotation.x+=(headPitch-p.head.rotation.x)*(1-Math.exp(-dt*9));
   }
@@ -1494,7 +1520,7 @@ function labels(){const on=S.ph=='live'&&L.k=='p'&&S.pos==0&&L.h===L.O[0]&&!L.fl
 RI.forEach((s,k)=>{const d=LB[k];if(!on){d.style.display='none';return}const v=L.O[s].p.clone();v.y=2.9;v.project(cam);d.style.display=v.z<1?'block':'none';d.style.left=(v.x*.5+.5)*innerWidth+'px';d.style.top=(-v.y*.5+.5)*innerHeight+'px'})}
 function update(dt){if(HS>0){HS-=dt;dt*=.2}JP=J;J={};
 for(const k in BF){if(JP[k])BF[k]=.14;else BF[k]=Math.max(0,BF[k]-dt);if(BF[k]>0)JP[k]=1}
-if(S.ph=='pc'){S.pk-=dt;if(S.pk<=0)pick(S.pos?DP[1]:OP[0])}else if(S.ph=='live')live(dt);else if(S.ph=='kick')kickT(dt);else if(S.ph=='af'){S.at-=dt;if(JP.Space&&S.at<1.7){BF.Space=0;S.at=0}if(S.at<=0)adv()}
+if(S.ph=='pc'){S.pk-=dt;if(S.pk<=0)pick(S.pos?DP[1]:OP[0])}else if(S.ph=='live')live(dt);else if(S.ph=='kick')kickT(dt);else if(S.ph=='af'){S.at-=dt;celUpd(dt);if(JP.Space&&S.at<1.7){BF.Space=0;S.at=0}if(S.at<=0)adv()}
 if(L){
  S.A.forEach(p=>{
   p.p.x=cl(p.p.x+p.v.x*dt,-27.5,27.5);
