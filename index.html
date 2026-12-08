@@ -170,7 +170,7 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-of
  </div> <div class="hfoot"></div>
  <div hidden><select id="t0"></select><select id="t1"></select>
   <select id="tod"><option value="auto" selected>Auto</option><option value="0">Day</option><option value="0.5">Golden hour</option><option value="1">Primetime</option></select>
-  <select id="gfx"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select><select id="fps"><option value="0">Off</option><option value="1">On</option></select>
+  <select id="gfx"><option value="auto">Auto</option><option value="4">School</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select><select id="fps"><option value="0">Off</option><option value="1">On</option></select>
   <select id="wx"><option value="0">Clear</option><option value="1">Rain</option></select>
   <select id="std"><option value="home" selected>Home team</option><option value="0">Harbor Point</option><option value="1">The Foundry</option><option value="2">Mesa Canyon Park</option><option value="3">Summit Bowl</option><option value="4">Capital Dome</option></select><select id="dif"><option value="0">Rookie</option><option value="1">Starter</option><option value="2" selected>Pro</option><option value="3">All-Star</option><option value="4">Legend</option></select><select id="ql"><option value="2">2 min</option><option value="3" selected>3 min</option><option value="5">5 min</option></select></div>
 </div></div>
@@ -1265,12 +1265,14 @@ let S,L,AC,bt,J={},JP={},passGesture=null;const BF={Space:0,KeyE:0,KeyQ:0,KeyF:0
    aa: anti-aliasing (applies on reload) · cr: crowd seat spacing · pine: background trees · tw: max stadium spotlights · cap: frame-rate cap */
 const COARSE=matchMedia('(pointer:coarse)').matches,GFXK='gb_gfx',
  GQL=[{n:'LOW',pr:.75,prMin:.55,sh:0,bl:0,aa:0,cr:1.7,pine:40,tw:2,cap:30},{n:'MEDIUM',pr:1,prMin:.65,sh:1,shs:1024,sht:T.BasicShadowMap,tsh:0,bl:0,aa:1,cr:1.05,pine:120,tw:4,cap:0},
-  {n:'HIGH',pr:1.25,prMin:.75,sh:1,shs:2048,sht:T.PCFShadowMap,tsh:1,bl:1,aa:1,cr:.62,pine:300,tw:99,cap:0},{n:'ULTRA',pr:2,prMin:.9,sh:1,shs:4096,sht:T.PCFSoftShadowMap,tsh:1,bl:1,aa:1,cr:.5,pine:300,tw:99,cap:0}];
-GQL.forEach((q,i)=>q.lv=i);
+  {n:'HIGH',pr:1.25,prMin:.75,sh:1,shs:2048,sht:T.PCFShadowMap,tsh:1,bl:1,aa:1,cr:.62,pine:300,tw:99,cap:0},{n:'ULTRA',pr:2,prMin:.9,sh:1,shs:4096,sht:T.PCFSoftShadowMap,tsh:1,bl:1,aa:1,cr:.5,pine:300,tw:99,cap:0},
+  {n:'SCHOOL',pr:.85,prMin:.6,sh:0,bl:0,aa:0,cr:2.2,pine:0,tw:0,cap:0,lite:1}];
+/* SCHOOL (id 4): aims for 60 FPS on weak laptops: simple (Lambert) lighting instead of PBR, no shadows, spotlights or bloom. Auto steps down ULTRA>HIGH>MEDIUM>SCHOOL>LOW. */
+const GDOWN={3:2,2:1,1:4,4:0};GQL.forEach((q,i)=>q.lv=i);
 function gfxDetect(){let s=2,r='';try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl'),e=gl&&gl.getExtension('WEBGL_debug_renderer_info');r=String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'');const lc=gl&&gl.getExtension('WEBGL_lose_context');lc&&lc.loseContext()}catch(e){}
  if(/swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(r))s=0;else if(/intel|mali|adreno|powervr|videocore|vivante/i.test(r)&&!/arc/i.test(r))s=1;
- const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;if(cores<=2||mem<=2)s=0;else if((cores<=4||mem<=4)&&s>1)s=1;if(COARSE)s=Math.min(s,1);return s}
-let GSET=((location.hash.match(/gfx=(auto|\d)/)||[])[1])||(()=>{try{return localStorage.getItem(GFXK)}catch(e){}})()||'auto';if(!/^(auto|[0-3])$/.test(GSET))GSET='auto';
+ const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;if(cores<=2||mem<=2)s=0;else if(cores<=4||mem<=4)s=s>1?1:s==1?4:s;if(COARSE&&s>1)s=1;return s}
+let GSET=((location.hash.match(/gfx=(auto|[0-4])/)||[])[1])||(()=>{try{return localStorage.getItem(GFXK)}catch(e){}})()||'auto';if(!/^(auto|[0-4])$/.test(GSET))GSET='auto';
 let GQ=GQL[GSET=='auto'?gfxDetect():+GSET],FCAP=GQ.cap,pfLow=0;
 let PRM=Math.min(devicePixelRatio,GQ.pr),PR=PRM,PRfail=0,pfE=.0167,pfC=0,pfCool=3;let turfMat=null,WET=0,RAIN=0,SHK=0,dmDirty=0,dmAcc=0,RCV=1.5,HS=0;
 const ren=new T.WebGLRenderer({antialias:!!GQ.aa&&!COARSE,powerPreference:'high-performance'});
@@ -1446,7 +1448,7 @@ function buildStadium(i){if(i===STI)return;STI=i;STD=STADS[i];
   const cac=std(0x3f6b3a,.8);for(let i=0;i<40;i++){const a=R()*Math.PI*2,r=SW+rEnd+18+R()*60,x=Math.sin(a)*r,z=Math.cos(a)*r*1.4,h=3+R()*3;far(new T.CylinderGeometry(.35,.45,h,8),cac,x,h/2,z);far(new T.CylinderGeometry(.22,.25,1.5,6),cac,x+.7,h*.6,z)}}
  if(st.scene=='mountains'){const rk=std(0x4d5560,.95),sn=std(0xf4f7fb,.7),pine=std(0x1f3d26,.9);
   for(let i=0;i<16;i++){const a=i/16*Math.PI*2+R()*.2,r=230+R()*80,h=70+R()*70,w=60+R()*40,x=Math.sin(a)*r,z=Math.cos(a)*r;far(new T.ConeGeometry(w,h,7),rk,x,h/2,z);far(new T.ConeGeometry(w*.36,h*.36,7),sn,x,h*.82+.5,z)}
-  const pg=new T.ConeGeometry(2.2,8,7),n=GQ.pine,im=new T.InstancedMesh(pg,pine,n),d=new T.Object3D();for(let i=0;i<n;i++){const a=R()*Math.PI*2,r=SW+rEnd+12+R()*90,s=.7+R()*.9;d.position.set(Math.sin(a)*r,4*s,Math.cos(a)*r*1.35);d.scale.setScalar(s);d.updateMatrix();im.setMatrixAt(i,d.matrix)}g.add(im)}
+  const pg=new T.ConeGeometry(2.2,8,7),n=Math.max(1,GQ.pine),im=new T.InstancedMesh(pg,pine,n),d=new T.Object3D();for(let i=0;i<n;i++){const a=R()*Math.PI*2,r=SW+rEnd+12+R()*90,s=.7+R()*.9;d.position.set(Math.sin(a)*r,4*s,Math.cos(a)*r*1.35);d.scale.setScalar(s);d.updateMatrix();im.setMatrixAt(i,d.matrix)}g.add(im)}
  ledDraw();vbDraw();todApply(TD.t);setWeather(RAIN);if(field.ab)field(...field.ab)}
 /* Sideline personnel in team colours: players standing along the coaching box and sitting on the benches, coaches with
  headsets at the front, staff and media behind. Team a (yours) is on the -x sideline. Rebuilt whenever the teams change. */
@@ -1509,22 +1511,29 @@ const TODK=[
  {sky:0xd98a58,hs:0xffd0a0,hg:0x35402c,hi:.9,sc:0xff9b4a,si:2.5,sp:[-18,34,-70],fi:.3,fc:0xffc08a,tw:.55,ex:1.1,sh:.02,en:.25},
  {sky:0x070d18,hs:0x8aa8e0,hg:0x1a2a1f,hi:.85,sc:0x7f9fe0,si:.75,sp:[-35,65,-30],fi:.4,fc:0x7f9fe0,tw:1,ex:1.22,sh:.045,en:.12}];
 TODK.forEach(k=>{['sky','hs','hg','sc','fc'].forEach(n=>k[n]=new T.Color(k[n]));k.sp=V(...k.sp)});
-const TD={t:0,tt:0,auto:0},TC=new T.Color();
+const TD={t:0,tt:0,auto:0},TC=new T.Color(),TWC=new T.Color(0xfff3dd);
 function todApply(t){const a=TODK[t<.5?0:1],b=TODK[t<.5?1:2],u=t<.5?t*2:(t-.5)*2,m=(x,y)=>x+(y-x)*u;
  const dome=STD&&STD.roof=='dome';TC.copy(a.sky).lerp(b.sky,u);if(dome)TC.setHex(0x1c2028);sc.background.copy(TC);sc.fog.color.copy(TC);sc.fog.near=RAIN&&!dome?55:95;sc.fog.far=RAIN&&!dome?165:(STD?STD.fog:220);
  hemi.color.copy(a.hs).lerp(b.hs,u);hemi.groundColor.copy(a.hg).lerp(b.hg,u);hemi.intensity=dome?.95:m(a.hi,b.hi)*(1-.18*WET);
  sun.color.copy(a.sc).lerp(b.sc,u);sun.intensity=m(a.si,b.si)*(1-.35*WET)*(dome?.12:1);sunBase.lerpVectors(a.sp,b.sp,u);sunPlace();
  fillLight.color.copy(a.fc).lerp(b.fc,u);fillLight.intensity=m(a.fi,b.fi);
- const tw=dome?1:m(a.tw,b.tw);const tst=Math.ceil(towers.length/GQ.tw),tnv=Math.ceil(towers.length/tst);towers.forEach((l,i)=>{l.visible=i%tst==0;l.intensity=tw*TOWER_I*(dome?.45:1)*towers.length/tnv;const on=!!(tw>.15&&l.userData.sh&&GQ.sh&&GQ.tsh);if(l.castShadow!==on)l.castShadow=on});
+ const tw=dome?1:m(a.tw,b.tw);const tst=GQ.tw?Math.ceil(towers.length/GQ.tw):1e9,tnv=Math.max(1,Math.ceil(towers.length/tst));if(!GQ.tw&&towers.length){hemi.intensity+=tw*(dome?.5:.8);sun.intensity+=tw*(dome?.9:1.9);sun.color.lerp(TWC,Math.min(1,tw))}towers.forEach((l,i)=>{l.visible=!!GQ.tw&&i%tst==0;l.intensity=tw*TOWER_I*(dome?.45:1)*towers.length/tnv;const on=!!(tw>.15&&l.userData.sh&&GQ.sh&&GQ.tsh);if(l.castShadow!==on)l.castShadow=on});
  panelMat.emissiveIntensity=.25+tw*6;lightStrip.emissiveIntensity=.3+tw*5;winMat.emissiveIntensity=.05+tw*1.3;ledMat.emissiveIntensity=.7+tw*.6;vbMat.emissiveIntensity=.9+tw*.5;bloom.threshold=dome?2:2.4-1.4*tw;bloom.strength=dome?.25:.22+.5*tw;sc.environmentIntensity=m(a.en,b.en);
  ren.toneMappingExposure=m(a.ex,b.ex)*(1-.08*WET);
  if(turfMat){turfMat.roughness=1-.38*WET;turfMat.color.setScalar(1-.22*WET)}}
 function gfxApply(lv,why){const o=GQ;GQ=GQL[lv];PRM=Math.min(devicePixelRatio,GQ.pr);PR=PRM;PRfail=0;FCAP=GQ.cap;pfE=FCAP?1/FCAP:.0167;pfLow=0;rz();
  ren.shadowMap.enabled=!!GQ.sh;ren.shadowMap.type=GQ.sht||T.PCFShadowMap;sun.castShadow=!!GQ.sh;
  if(GQ.shs&&sun.shadow.mapSize.x!=GQ.shs){sun.shadow.mapSize.setScalar(GQ.shs);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
- BLOOM=!!GQ.bl;sc.traverse(n=>{const m=n.material;if(m)(Array.isArray(m)?m:[m]).forEach(x=>x.needsUpdate=true)});
+ BLOOM=!!GQ.bl;if(GQ.lite)liteT=0;else if(o.lite)liteRestore();sc.traverse(n=>{const m=n.material;if(m)(Array.isArray(m)?m:[m]).forEach(x=>x.needsUpdate=true)});
  if((o.cr!=GQ.cr||o.pine!=GQ.pine)&&!(S&&S.T)&&STI!=null&&STI>=0){const i=STI;STI=-1;buildStadium(i)}
  todApply(TD.t);if(typeof hOpts=='function'&&!(S&&S.T))hOpts();if(why)bn('GRAPHICS LOWERED TO '+GQ.n+' FOR SMOOTHER PLAY')}
+/* SCHOOL mode material swap: every PBR material on screen is replaced by a cheap Lambert copy that shares its colours and
+   textures; scalar values the game animates (glow, opacity, visibility, texture) are copied over every frame. */
+const LITE=new Map(),LITEK=['map','emissiveMap','emissiveIntensity','transparent','opacity','alphaTest','alphaMap','side','vertexColors','depthWrite','depthTest','polygonOffset','polygonOffsetFactor','polygonOffsetUnits','fog','toneMapped','clippingPlanes','clipShadows','visible','blending','flatShading','wireframe'];let liteT=0;
+function liteMat(m){if(!m||!m.isMeshStandardMaterial)return m;let l=LITE.get(m);if(!l){l=new T.MeshLambertMaterial();LITEK.forEach(k=>{if(m[k]!==undefined)l[k]=m[k]});l.color=m.color;l.emissive=m.emissive;if(m.onBeforeCompile)l.onBeforeCompile=m.onBeforeCompile;l.userData.orig=m;LITE.set(m,l)}return l}
+function liteSwap(){sc.traverse(n=>{const m=n.material;if(!m||!(n.isMesh||n.isPoints))return;if(Array.isArray(m)){if(m.some(x=>x&&x.isMeshStandardMaterial))n.material=m.map(liteMat)}else if(m.isMeshStandardMaterial)n.material=liteMat(m)})}
+function liteSync(){LITE.forEach((l,m)=>{l.emissiveIntensity=m.emissiveIntensity;l.opacity=m.opacity;l.visible=m.visible;if(l.map!==m.map||l.transparent!==m.transparent){l.map=m.map;l.transparent=m.transparent;l.needsUpdate=true}})}
+function liteRestore(){const f=x=>x&&x.userData&&x.userData.orig||x;sc.traverse(n=>{const m=n.material;if(m)n.material=Array.isArray(m)?m.map(f):f(m)});LITE.forEach(l=>l.dispose());LITE.clear()}
 function gfxSet(v){GSET=v;try{localStorage.setItem(GFXK,v)}catch(e){}gfxApply(v=='auto'?gfxDetect():+v)}
 function setWeather(v){const d=STD&&STD.roof=='dome';RAIN=d?0:v;WET=d?0:v;rain.visible=!!RAIN;todApply(TD.t)}
 todApply(0);
@@ -3413,10 +3422,10 @@ if(L){
 fxUpd(dt);labels();S.hc=(S.hc||0)-dt;if(S.hc<=0){S.hc=.1;hud()}}
 function pf(d){pfE+=(d-pfE)*.04;pfC+=d;pfCool-=d;if(pfC<1.2)return;pfC=0;if(pfCool>0||document.hidden)return;const tg=FCAP?1/FCAP:1/60;
  if(pfE>tg*1.17&&PR>GQ.prMin){PRfail=PR;PR=Math.max(GQ.prMin,+(PR-.2).toFixed(2));rz();pfCool=4}
- else if(pfE>tg*1.3&&GSET=='auto'&&GQ.lv>0){if(++pfLow>=3){pfLow=0;gfxApply(GQ.lv-1,1);pfCool=6}}
+ else if(pfE>tg*1.3&&GSET=='auto'&&GDOWN[GQ.lv]!=null){if(++pfLow>=3){pfLow=0;gfxApply(GDOWN[GQ.lv],1);pfCool=6}}
  else if(pfE<tg*1.05){pfLow=0;const cap=PRfail?Math.min(PRfail-.1,1.5):Math.min(PRM,1.5);if(PR<cap){PR=Math.min(cap,+(PR+.1).toFixed(2));rz();pfCool=10}}}
-let last=performance.now(),fpsN=0,fpsT=0;
-function loop(n){requestAnimationFrame(loop);if(FCAP&&n-last<1000/FCAP-3)return;const dt=Math.min(.05,(n-last)/1000);fpsN++;fpsT+=n-last;last=n;pf(dt);
+let last=performance.now(),fpsN=0,fpsT=0,capT=0;
+function loop(n){requestAnimationFrame(loop);if(FCAP){const iv=1000/FCAP;if(n-capT<iv-3)return;capT=n-capT>iv*2?n:capT+iv}const dt=Math.min(.05,(n-last)/1000);fpsN++;fpsT+=n-last;last=n;pf(dt);if(GQ.lite){if((liteT-=dt)<=0){liteT=.5;liteSwap()}liteSync()}
  if(fpsT>500){const fe=$('fpsc');if(fe.style.display!='none')fe.textContent=Math.round(fpsN*1000/fpsT)+' FPS · '+GQ.n+(GSET=='auto'?' (AUTO)':'')+' · '+Math.round(PR*100)+'%';fpsN=fpsT=0}stadUpd(dt);if(S&&S.T&&!S.paused&&S.ph!='over')update(dt);if((!S||!S.T)&&!window.BD){const t=n/1000*.06+.6;cam.position.set(Math.sin(t)*24,16+Math.sin(t*.7)*3,Math.cos(t)*46);cam.lookAt(0,2,0)}SHK*=Math.exp(-dt*5);const sx=SHK>.01?(R()-.5)*SHK*.22:0,sy=SHK>.01?(R()-.5)*SHK*.15:0;cam.position.x+=sx;cam.position.y+=sy;if(BLOOM)comp.render();else ren.render(sc,cam);cam.position.x-=sx;cam.position.y-=sy}requestAnimationFrame(loop);
 
 /* input & menu */
@@ -3439,7 +3448,7 @@ function hGo(id){HOME.pane=id;document.querySelectorAll('#home .hpane').forEach(
 function hItems(){return[...document.querySelectorAll('#'+HOME.pane+' .ht,#'+HOME.pane+' .hb')]}
 function hSel(i){const it=hItems();if(!it.length)return;HOME.i=(i+it.length)%it.length;it.forEach((b,j)=>b.classList.toggle('sel',j==HOME.i))}
 document.querySelectorAll('#home [data-to]').forEach(b=>b.onclick=()=>{clk();hGo(b.dataset.to)});
-const HOPT=[['std','STADIUM',[['home','HOME TEAM'],['0','HARBOR POINT'],['1','THE FOUNDRY'],['2','MESA CANYON'],['3','SUMMIT BOWL'],['4','CAPITAL DOME']]],['dif','CPU DIFFICULTY',[['0','ROOKIE'],['1','STARTER'],['2','PRO'],['3','ALL-STAR'],['4','LEGEND']]],['ql','QUARTER LENGTH',[['2','2 MIN'],['3','3 MIN'],['5','5 MIN']]],['tod','TIME OF DAY',[['auto','AUTO'],['0','DAY'],['0.5','GOLDEN HOUR'],['1','PRIMETIME']]],['wx','WEATHER',[['0','CLEAR'],['1','RAIN']]],['gfx','GRAPHICS',[['auto','AUTO'],['0','LOW'],['1','MEDIUM'],['2','HIGH'],['3','ULTRA']],1],['fps','FPS COUNTER',[['0','OFF'],['1','ON']],1]];
+const HOPT=[['std','STADIUM',[['home','HOME TEAM'],['0','HARBOR POINT'],['1','THE FOUNDRY'],['2','MESA CANYON'],['3','SUMMIT BOWL'],['4','CAPITAL DOME']]],['dif','CPU DIFFICULTY',[['0','ROOKIE'],['1','STARTER'],['2','PRO'],['3','ALL-STAR'],['4','LEGEND']]],['ql','QUARTER LENGTH',[['2','2 MIN'],['3','3 MIN'],['5','5 MIN']]],['tod','TIME OF DAY',[['auto','AUTO'],['0','DAY'],['0.5','GOLDEN HOUR'],['1','PRIMETIME']]],['wx','WEATHER',[['0','CLEAR'],['1','RAIN']]],['gfx','GRAPHICS',[['auto','AUTO'],['4','SCHOOL'],['0','LOW'],['1','MEDIUM'],['2','HIGH'],['3','ULTRA']],1],['fps','FPS COUNTER',[['0','OFF'],['1','ON']],1]];
 function hOpts(){document.querySelectorAll('#home .hopts').forEach(box=>{box.innerHTML='';HOPT.forEach(([id,lab,vals,only])=>{if(only&&!box.closest('#h-opt'))return;const d=document.createElement('div');d.className='hopt';d.innerHTML='<span>'+lab+'</span>';const s=document.createElement('div');s.className='seg';
  vals.forEach(([v,t])=>{const b=document.createElement('button');b.textContent=id=='gfx'&&v=='auto'&&GSET=='auto'?'AUTO · '+GQ.n:t;b.className=$(id).value==v?'on':'';b.onclick=()=>{clk();$(id).value=v;if($(id).onchange)$(id).onchange();if(id=='std')buildStadium(stdPick());hOpts()};s.appendChild(b)});d.appendChild(s);box.appendChild(d)})})}
 const pct=v=>Math.round(Math.max(60,Math.min(99,60+(v-.85)/.35*39)));
