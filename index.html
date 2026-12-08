@@ -1264,14 +1264,14 @@ let S,L,AC,bt,J={},JP={},passGesture=null;const BF={Space:0,KeyE:0,KeyQ:0,KeyF:0
    pr/prMin: render-resolution range for dynamic resolution · sh: shadows (shs size, sht filter, tsh stadium-light shadows) · bl: bloom
    aa: anti-aliasing (applies on reload) · cr: crowd seat spacing · pine: background trees · tw: max stadium spotlights · cap: frame-rate cap */
 const COARSE=matchMedia('(pointer:coarse)').matches,GFXK='gb_gfx',
- GQL=[{n:'LOW',pr:.75,prMin:.55,sh:0,bl:0,aa:0,cr:1.7,pine:40,tw:2,cap:30},{n:'MEDIUM',pr:1,prMin:.65,sh:1,shs:1024,sht:T.BasicShadowMap,tsh:0,bl:0,aa:1,cr:1.05,pine:120,tw:4,cap:0},
+ GQL=[{n:'LOW',pr:.75,prMin:.55,sh:0,bl:0,aa:0,cr:1.7,pine:40,tw:2,cap:0},{n:'MEDIUM',pr:1,prMin:.65,sh:1,shs:1024,sht:T.BasicShadowMap,tsh:0,bl:0,aa:1,cr:1.05,pine:120,tw:4,cap:0},
   {n:'HIGH',pr:1.25,prMin:.75,sh:1,shs:2048,sht:T.PCFShadowMap,tsh:1,bl:1,aa:1,cr:.62,pine:300,tw:99,cap:0},{n:'ULTRA',pr:2,prMin:.9,sh:1,shs:4096,sht:T.PCFSoftShadowMap,tsh:1,bl:1,aa:1,cr:.5,pine:300,tw:99,cap:0},
-  {n:'SCHOOL',pr:.85,prMin:.6,sh:0,bl:0,aa:0,cr:2.2,pine:0,tw:0,cap:0,lite:1}];
-/* SCHOOL (id 4): aims for 60 FPS on weak laptops: simple (Lambert) lighting instead of PBR, no shadows, spotlights or bloom. Auto steps down ULTRA>HIGH>MEDIUM>SCHOOL>LOW. */
-const GDOWN={3:2,2:1,1:4,4:0};GQL.forEach((q,i)=>q.lv=i);
+  {n:'SCHOOL',pr:.85,prMin:.5,sh:0,bl:0,aa:0,cr:2.2,pine:0,tw:0,cap:0,lite:1}];
+/* SCHOOL (id 4): aims for 60 FPS on weak laptops: simple (Lambert) lighting instead of PBR, no shadows, spotlights or bloom. No mode caps the frame rate. Auto steps down ULTRA>HIGH>MEDIUM>LOW>SCHOOL. */
+const GDOWN={3:2,2:1,1:0,0:4};GQL.forEach((q,i)=>q.lv=i);
 function gfxDetect(){let s=2,r='';try{const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl'),e=gl&&gl.getExtension('WEBGL_debug_renderer_info');r=String(e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):'');const lc=gl&&gl.getExtension('WEBGL_lose_context');lc&&lc.loseContext()}catch(e){}
  if(/swiftshader|llvmpipe|software|basic render|microsoft basic/i.test(r))s=0;else if(/intel|mali|adreno|powervr|videocore|vivante/i.test(r)&&!/arc/i.test(r))s=1;
- const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;if(cores<=2||mem<=2)s=0;else if(cores<=4||mem<=4)s=s>1?1:s==1?4:s;if(COARSE&&s>1)s=1;return s}
+ const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||8;if(cores<=2||mem<=2)s=0;else if(cores<=4||mem<=4)s=s>1?1:4;if(COARSE&&s>1)s=1;return s==0?4:s}
 let GSET=((location.hash.match(/gfx=(auto|[0-4])/)||[])[1])||(()=>{try{return localStorage.getItem(GFXK)}catch(e){}})()||'auto';if(!/^(auto|[0-4])$/.test(GSET))GSET='auto';
 let GQ=GQL[GSET=='auto'?gfxDetect():+GSET],FCAP=GQ.cap,pfLow=0;
 let PRM=Math.min(devicePixelRatio,GQ.pr),PR=PRM,PRfail=0,pfE=.0167,pfC=0,pfCool=3;let turfMat=null,WET=0,RAIN=0,SHK=0,dmDirty=0,dmAcc=0,RCV=1.5,HS=0;
